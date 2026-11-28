@@ -65,6 +65,9 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   **Todas as lojas em toda rodada** (27/11/2026, pedido do dono; achados-zap v27, `garantirLojas`): Shopee, Amazon e Mercado Livre
   têm pelo menos 3 vagas por rodada (rodada com menos de 15: 1), se houver oferta delas na fila; a vaga sai da loja com mais ofertas,
   de uma oferta fora de campanha e do fim da lista.
+  **Aprovadas das campanhas primeiro** (28/11/2026, achados-zap v29): a busca de cada campanha também ordena por status e data
+  antes do corte de 400 (sem ordem, a beleza com 621 na fila deixava as 'aprovada' de fora). Oferta posta à mão com
+  status 'aprovada' sai na rodada seguinte.
 - v5: mensagens em **particular** (tabela `achados_zap_privadas`: dono, numero, oferta jsonb | texto) saem
   em até 20 s, mesmo no meio de uma rodada; o número é conferido no WhatsApp com e sem o 9 extra.
   Para mandar ofertas a alguém: insira linhas com `oferta` = {marketplace, titulo, preco_por, preco_de, link,

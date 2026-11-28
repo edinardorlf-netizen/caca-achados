@@ -110,7 +110,8 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
   for (const c of camps) {
     const { data: cd } = await db.from("achados_ofertas").select("*").eq("dono", dono).not("link", "is", null).eq("exemplo", false)
       .is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"]).ilike("categoria", c.filtro_categoria)
-      .or(`validade.is.null,validade.gte.${hoje}`).limit(400);
+      .or(`validade.is.null,validade.gte.${hoje}`).order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(400);
+    // v29 (28/11/2026): sem ordem, o corte de 400 era aleatório e as aprovadas ficavam de fora (beleza tinha 621 na fila)
     filas[c.id] = (cd || []).filter((o: Oferta) => ehDaCampanha(o, c) && !(o.canais || []).includes("whatsapp"))
       .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || pontuacao(b) - pontuacao(a));
   }
