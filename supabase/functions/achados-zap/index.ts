@@ -396,7 +396,11 @@ async function mlListaSalvar(dono: string, body: any) {
 // Sem API de afiliados ainda (precisa de 10 vendas em 30 dias): o robô do desktop abre amazon.com.br/deals no
 // Chrome (a mesma lógica das tarefas do notebook) e manda os cards. Só entra com de > por e 25% OFF ou mais.
 // O amz_asin é único por dono, então o notebook e o desktop nunca duplicam.
-const AMZ_PAGINAS = [0, 60, 120, 180];
+// v31 (30/11/2026, pedido do dono): 11 páginas em vez de 4. As 4 primeiras repetiam quase só ofertas já postadas
+// (29/11 22h55: 92 com 25%+, 4 novas); no teste de 30/11, a partir do 361º, 152 de 193 eram novas.
+const AMZ_PAGINAS = [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600];
+// v31: oferta da Amazon que saiu no WhatsApp há mais de 7 dias e aparece de novo com 25%+ volta para a fila.
+const AMZ_REPOSTAR_DIAS = 7;
 const AMZ_FILA_MAX = 80;
 const AMZ_BRINQ = /hot wheels|barbie|boneca|brinquedo|lego/i;
 const AMZ_BELEZA = /shampoo|m[aá]scara|capilar|leave-in|protetor solar|secador|s[eé]rum|desodorante|aparador|barbeador|escova de dente|perfume|maquiagem|hidratante/i;
@@ -435,9 +439,9 @@ async function amzListaSalvar(dono: string, body: any) {
       imagem: /^https:\/\/m\.media-amazon\.com\//.test(img) ? img.slice(0, 500) : null,
       categoria: AMZ_BRINQ.test(t) ? "Brinquedos" : AMZ_BELEZA.test(t) ? "Beleza e Cosméticos" : null });
   }
-  let novos = 0, atualizados = 0;
+  let novos = 0, atualizados = 0, repostar = 0;
   if (linhas.length) {
-    const { data: ja } = await db.from("achados_ofertas").select("amz_asin,wa_avisado_em").eq("dono", dono).in("amz_asin", linhas.map((l) => l.amz_asin));
+    const { data: ja } = await db.from("achados_ofertas").select("amz_asin,wa_avisado_em,canais").eq("dono", dono).in("amz_asin", linhas.map((l) => l.amz_asin));
     const tem = new Map((ja || []).map((x) => [x.amz_asin, x.wa_avisado_em]));
     const novas = linhas.filter((l) => !tem.has(l.amz_asin));
     if (novas.length) {
@@ -450,10 +454,18 @@ async function amzListaSalvar(dono: string, body: any) {
       await db.from("achados_ofertas").update({ preco_de: l.preco_de, preco_por: l.preco_por }).eq("dono", dono).eq("amz_asin", l.amz_asin).is("wa_avisado_em", null);
       atualizados++;
     }
+    const limite = Date.now() - AMZ_REPOSTAR_DIAS * 24 * 3600e3;
+    const canais = new Map((ja || []).map((x) => [x.amz_asin, x.canais || []]));
+    for (const l of linhas.filter((l) => tem.get(l.amz_asin) && Date.parse(String(tem.get(l.amz_asin))) < limite)) {
+      await db.from("achados_ofertas").update({ preco_de: l.preco_de, preco_por: l.preco_por, status: "nova", wa_avisado_em: null,
+        criado_em: new Date().toISOString(), canais: (canais.get(l.amz_asin) as string[]).filter((c) => c !== "whatsapp") })
+        .eq("dono", dono).eq("amz_asin", l.amz_asin).not("wa_avisado_em", "is", null);
+      repostar++;
+    }
   }
-  const msg = `${quando()} · desktop · ${String(body.rotulo || "ofertas").slice(0, 60)}: ${itens.length} lidos, ${linhas.length} com 25%+, ${novos} novos, ${atualizados} com preço atualizado.`;
+  const msg = `${quando()} · desktop · ${String(body.rotulo || "ofertas").slice(0, 60)}: ${itens.length} lidos, ${linhas.length} com 25%+, ${novos} novos, ${atualizados} com preço atualizado, ${repostar} de volta (saíram há ${AMZ_REPOSTAR_DIAS}+ dias).`;
   await db.from("achados_config").update({ amz_msg: msg }).eq("dono", dono);
-  return { ok: true, lidos: itens.length, com_desconto: linhas.length, novos, atualizados };
+  return { ok: true, lidos: itens.length, com_desconto: linhas.length, novos, atualizados, repostar };
 }
 // deno-lint-ignore no-explicit-any
 async function amzBloqueio(dono: string, body: any) {

@@ -150,6 +150,11 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   'amazon', `link_produto` /dp/ASIN, `link` com `?tag=amz_tag`, `link_auto` false, status 'nova', categoria Brinquedos ou
   Beleza e Cosméticos pelas palavras do título; ASIN já existente e ainda não postado só atualiza o preço) e `amz_bloqueio`.
 - Status em `achados_config.amz_msg`. `amz_ativo` = false desliga só a busca do desktop.
+- **v31 do achados-zap (30/11/2026, pedido do dono): Amazon ampliada.** Depois da Black Friday as 4 páginas do rodízio repetiam
+  quase só ofertas já postadas (29/11 22h55: 92 com 25%+, 4 novas). `AMZ_PAGINAS` passou a 11 (0 a 600 de 60 em 60); no teste
+  de 30/11, a partir do 361º, 152 de 193 ASINs eram novos. E oferta da Amazon que saiu no WhatsApp há mais de 7 dias
+  (`AMZ_REPOSTAR_DIAS`) e aparece de novo com 25%+ volta para a fila ('nova', `wa_avisado_em` nulo, `criado_em` = agora,
+  'whatsapp' tirado de `canais`). O `amz_msg` mostra "N de volta". Só servidor: o robô do desktop não muda.
 - Captcha/verificação ("captcha", "Digite os caracteres", "validateCaptcha", "robot"): o robô **não contorna**, chama
   `amz_bloqueio` (aviso no WhatsApp particular do dono) e para a Amazon por 6 h. Nunca comprar nem clicar em comprar.
 - Migração: `supabase/migrations/20261126_amazon_robo.sql` (`amz_ativo`, `amz_cursor`, `amz_msg`).
