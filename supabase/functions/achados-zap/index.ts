@@ -92,6 +92,11 @@ function horaSP() {
 function noHorario(h: number, ini: number, fim: number) {
   return ini < fim ? h >= ini && h < fim : h >= ini || h < fim;
 }
+// v32 (30/11/2026, pedido do dono: até 1h30): o mesmo, em minutos do dia; o fim = wa_hora_fim:wa_min_fim.
+function minutoSP() {
+  const [h, m] = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", minute: "numeric", hourCycle: "h23" }).format(new Date()).split(":").map(Number);
+  return h * 60 + m;
+}
 
 // Mensagens em particular pendentes (até 10 por vez, só das últimas 24 h). O texto sai no mesmo formato do grupo.
 async function privadasPendentes(c: Oferta) {
@@ -487,7 +492,7 @@ Deno.serve(async (req) => {
     const chave = (req.headers.get("x-zap-key") || "").trim();
     if (chave.length < 16) return json({ erro: "não autorizado" }, 401);
     const { data: c } = await db.from("achados_config")
-      .select("dono,assinatura,rec_robo,vit_telegram,vit_whatsapp,zap_ativo,zap_ultimo,wa_qtd,wa_intervalo_min,wa_hora_ini,wa_hora_fim,wa_desconto_min,afiliados_max")
+      .select("dono,assinatura,rec_robo,vit_telegram,vit_whatsapp,zap_ativo,zap_ultimo,wa_qtd,wa_intervalo_min,wa_hora_ini,wa_hora_fim,wa_min_fim,wa_desconto_min,afiliados_max")
       .eq("zap_chave_hash", await sha256(chave)).maybeSingle();
     if (!c) return json({ erro: "Chave do robô inválida. Gere uma chave nova no app (Ajustes > Robô do WhatsApp) e cole no config.env." }, 401);
     if (!c.rec_robo) return json({ erro: "O robô do WhatsApp é um complemento e não está ativo nesta conta." }, 403);
@@ -503,8 +508,8 @@ Deno.serve(async (req) => {
         return json({ privadas, ofertas: l.map((o: Oferta) => ({ id: o.id, texto: texto(o, { tg: c.vit_telegram || undefined, wa: c.vit_whatsapp || undefined, nome: c.assinatura }), imagem: o.imagem || null })), motivo: l.length ? "teste" : "sem ofertas" });
       }
       if (!c.zap_ativo) return json({ privadas, ofertas: [], motivo: "desligado" });
-      const h = horaSP();
-      if (!noHorario(h, c.wa_hora_ini, c.wa_hora_fim)) return json({ privadas, ofertas: [], motivo: "fora do horário" });
+      // v32: a última rodada começa antes de wa_hora_fim:wa_min_fim (ex.: 1h30)
+      if (!noHorario(minutoSP(), c.wa_hora_ini * 60, c.wa_hora_fim * 60 + (Number(c.wa_min_fim) || 0))) return json({ privadas, ofertas: [], motivo: "fora do horário" });
       const intervalo = Math.max(10, Number(c.wa_intervalo_min) || 60);
       if (c.zap_ultimo && Date.now() - Date.parse(c.zap_ultimo) < (intervalo * 60 - 30) * 1000) return json({ privadas, ofertas: [], motivo: "aguardando intervalo" });
       // v30: tira da fila as de mais de 5 dias e o que passar de 300 por loja (um erro aqui não segura a rodada)

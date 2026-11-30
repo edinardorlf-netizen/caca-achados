@@ -74,6 +74,10 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   por loja (primeiro as de mais de 48 h, depois a nota mais baixa) viram 'descartada'. 'aprovada' e 'postada' não são tocadas.
   O ml_lista, ao devolver uma descartada para 'nova', põe `criado_em` = agora. Migração `20261130_fila_prazo_teto.sql`.
   Motivo: em 30/11 havia 777 da Shopee na fila, 559 com 3–7 dias; o robô pega as mais novas e as velhas ficavam com preço desatualizado.
+  **Horário até 1h30** (30/11/2026, achados-zap v32, pedido do dono; antes era 6h–4h): coluna nova `achados_config.wa_min_fim`
+  (0–59, padrão 0) soma minutos ao `wa_hora_fim`; dono com `wa_hora_fim` = 1 e `wa_min_fim` = 30. A última rodada começa antes
+  de 1h30 e termina de postar uns 25 min depois. Só as rodadas usam os minutos; a vigia e a tela do app (que mostra "às 1h")
+  continuam em horas cheias, e salvar o horário pela tela não mexe em `wa_min_fim`. Migração `20261130_wa_min_fim.sql`.
 - v5: mensagens em **particular** (tabela `achados_zap_privadas`: dono, numero, oferta jsonb | texto) saem
   em até 20 s, mesmo no meio de uma rodada; o número é conferido no WhatsApp com e sem o 9 extra.
   Para mandar ofertas a alguém: insira linhas com `oferta` = {marketplace, titulo, preco_por, preco_de, link,
