@@ -68,6 +68,12 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   **Aprovadas das campanhas primeiro** (28/11/2026, achados-zap v29): a busca de cada campanha também ordena por status e data
   antes do corte de 400 (sem ordem, a beleza com 621 na fila deixava as 'aprovada' de fora). Oferta posta à mão com
   status 'aprovada' sai na rodada seguinte.
+  **Fila sem ofertas velhas** (30/11/2026, achados-zap v30, pedido do dono): as de até 48 h saem antes (nota − 1000 depois de 48 h);
+  as mais velhas só completam a rodada. Nota = pontuação − 0,5 por hora de idade. Antes de cada rodada o achados-zap chama
+  `achados_limpar_fila(dono)` (padrão 5 dias e 300): 'nova' com mais de 5 dias (sem validade futura) e o que passar de 300 'nova'
+  por loja (primeiro as de mais de 48 h, depois a nota mais baixa) viram 'descartada'. 'aprovada' e 'postada' não são tocadas.
+  O ml_lista, ao devolver uma descartada para 'nova', põe `criado_em` = agora. Migração `20261130_fila_prazo_teto.sql`.
+  Motivo: em 30/11 havia 777 da Shopee na fila, 559 com 3–7 dias; o robô pega as mais novas e as velhas ficavam com preço desatualizado.
 - v5: mensagens em **particular** (tabela `achados_zap_privadas`: dono, numero, oferta jsonb | texto) saem
   em até 20 s, mesmo no meio de uma rodada; o número é conferido no WhatsApp com e sem o 9 extra.
   Para mandar ofertas a alguém: insira linhas com `oferta` = {marketplace, titulo, preco_por, preco_de, link,

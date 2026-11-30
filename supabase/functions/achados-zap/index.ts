@@ -19,6 +19,11 @@ type Oferta = any;
 const brl = (v: number | null) => (v == null ? "" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const descontoDe = (o: Oferta) => (o.preco_de && o.preco_por && Number(o.preco_de) > Number(o.preco_por) ? Math.round((1 - Number(o.preco_por) / Number(o.preco_de)) * 100) : null);
 const pontuacao = (o: Oferta) => Math.round((descontoDe(o) || 0) * 1.2 + (o.comissao || 0) * 2 + (o.cupom ? 8 : 0) + (o.ml_posicao ? Math.max(0, 12 - o.ml_posicao) : 0));
+// v30 (30/11/2026, pedido do dono): fila sem ofertas velhas. As de até 48 h saem antes; as mais velhas só completam a rodada
+// (−0,5 ponto por hora de idade). O banco descarta as de mais de 5 dias e segura 300 por loja (achados_limpar_fila).
+const PRAZO_PRIO_H = 48;
+const idadeH = (o: Oferta) => (Date.now() - Date.parse(o.criado_em)) / 3600e3;
+const nota = (o: Oferta) => pontuacao(o) - idadeH(o) * 0.5 - (idadeH(o) > PRAZO_PRIO_H ? 1000 : 0);
 const LOJA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop" };
 
 const curto = (t: string, n = 70) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…"; };
@@ -102,7 +107,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
     .is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"]).or(`validade.is.null,validade.gte.${hoje}`)
     .order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(400); // aprovadas e mais novas primeiro (antes o corte de 400 era aleatório)
   const lst = (data || []).filter((o: Oferta) => ((descontoDe(o) || 0) >= minDesc || !!o.cupom) && !(o.canais || []).includes("whatsapp") && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil));
-  lst.sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || pontuacao(b) - pontuacao(a));
+  lst.sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
   // Campanhas ativas (ex.: brinquedos e festas até 22/12): partes fixas de cada rodada, espalhadas no meio das outras ofertas
   const camps = await campanhasAtivas(dono);
   if (!camps.length) return garantirLojas(dono, lst.slice(0, qtd), qtd, minDesc, maxAfil, camps);
@@ -113,7 +118,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
       .or(`validade.is.null,validade.gte.${hoje}`).order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(400);
     // v29 (28/11/2026): sem ordem, o corte de 400 era aleatório e as aprovadas ficavam de fora (beleza tinha 621 na fila)
     filas[c.id] = (cd || []).filter((o: Oferta) => ehDaCampanha(o, c) && !(o.canais || []).includes("whatsapp"))
-      .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || pontuacao(b) - pontuacao(a));
+      .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
   }
   filas.normal = lst.filter((o: Oferta) => !camps.some((c) => mesmaCategoria(o, c)));
   const out: Oferta[] = [];
@@ -141,7 +146,7 @@ async function garantirLojas(dono: string, out: Oferta[], qtd: number, minDesc: 
       .or(`validade.is.null,validade.gte.${hoje}`).order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(60);
     const cand = (data || []).filter((o: Oferta) => !usados.has(o.id) && ((descontoDe(o) || 0) >= minDesc || !!o.cupom)
       && !(o.canais || []).includes("whatsapp") && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil))
-      .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || pontuacao(b) - pontuacao(a));
+      .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
     for (let k = tem; k < min && cand.length; k++) {
       const novo = cand.shift()!;
       if (out.length < qtd) { out.push(novo); usados.add(novo.id); continue; }
@@ -377,7 +382,8 @@ async function mlListaSalvar(dono: string, body: any) {
     const novas = linhas.filter((l) => !tem.has(l.ml_item_id));
     if (novas.length) { const { error } = await db.from("achados_ofertas").insert(novas); if (error) return { erro: error.message }; }
     for (const l of linhas.filter((l) => tem.has(l.ml_item_id))) {
-      await db.from("achados_ofertas").update({ preco_de: l.preco_de, preco_por: l.preco_por, ...(volta.has(l.ml_item_id) ? { status: "nova" } : {}) }).eq("dono", dono).eq("ml_item_id", l.ml_item_id);
+      // v30: a que volta para 'nova' ganha criado_em de agora (senão a limpeza da fila descartaria de novo pela idade)
+      await db.from("achados_ofertas").update({ preco_de: l.preco_de, preco_por: l.preco_por, ...(volta.has(l.ml_item_id) ? { status: "nova", criado_em: new Date().toISOString() } : {}) }).eq("dono", dono).eq("ml_item_id", l.ml_item_id);
     }
     await db.rpc("achados_aplicar_afiliado", { p_dono: dono });
   }
@@ -489,6 +495,8 @@ Deno.serve(async (req) => {
       if (!noHorario(h, c.wa_hora_ini, c.wa_hora_fim)) return json({ privadas, ofertas: [], motivo: "fora do horário" });
       const intervalo = Math.max(10, Number(c.wa_intervalo_min) || 60);
       if (c.zap_ultimo && Date.now() - Date.parse(c.zap_ultimo) < (intervalo * 60 - 30) * 1000) return json({ privadas, ofertas: [], motivo: "aguardando intervalo" });
+      // v30: tira da fila as de mais de 5 dias e o que passar de 300 por loja (um erro aqui não segura a rodada)
+      { const { error } = await db.rpc("achados_limpar_fila", { p_dono: c.dono }); if (error) console.log("limpar_fila:", error.message); }
       const l = await proximas(c.dono, c.wa_desconto_min, Math.max(1, Math.min(30, Number(c.wa_qtd) || 1)), c.afiliados_max);
       const lk = { tg: c.vit_telegram || undefined, wa: c.vit_whatsapp || undefined, nome: c.assinatura };
       const cupom = await cupomDaVez(c.dono, lk);
