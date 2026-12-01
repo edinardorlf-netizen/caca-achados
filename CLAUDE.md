@@ -47,7 +47,9 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   hibernar (o robô de lances do LicitaPro roda no mesmo computador).
 - **Atualização sozinha:** o código publicado fica em `zap_codigo` (versao, arquivos[{nome, conteudo, sha256}];
   o atualizador só aceita `robo.js` e `package.json`). O robô confere a cada 30 min entre rodadas e reinicia.
-  Para publicar: insira a versão nova em `zap_codigo` com o sha256 certo. **Versão atual: 14** (robo.js sha 49dc86e2…;
+  Para publicar: insira a versão nova em `zap_codigo` com o sha256 certo. **Versão atual: 15** (robo.js sha c48e7cc6…;
+  v15 = **vigia da conexão**: sem WhatsApp há mais de 40 min, o robô sai e o INICIAR religa em 10 s (em 30/11 21h21 a conexão
+  caiu e ele ficou 11 h só checando atualização, sem reconectar); 40 min passa da espera de 30 min do 403;
   v14 = **"Ofertas do dia" do Mercado Livre pelo Chrome do desktop** (`lerOfertasML`, ver seção do Mercado Livre abaixo) e o laço antigo produto a produto (`lerListaML`) desligado;
   v13 = a Amazon confere a cada 37 s: com 60 s caía no mesmo instante da rodada (que marca `ocupado` antes) e nunca rodava —
   cuidado ao criar laços novos com o mesmo período dos que já existem;
@@ -55,7 +57,7 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   monta a fila em `achados_ml_precos` pelo `/highlights` e o robô lê o preço na página de cada produto, 2 produtos para cada
   página de lista, uma página a cada 3–6 min; v7 = Mercado Livre pelo Google Chrome, Edge só se não houver Chrome,
   e diagnóstico de página vazia em `ml_preco_msg`; v6 trouxe
-  package.json com `playwright-core`; o atualizador roda `npm install` e volta à anterior se falhar). `robo-whatsapp/robo.js` = v14
+  package.json com `playwright-core`; o atualizador roda `npm install` e volta à anterior se falhar). `robo-whatsapp/robo.js` = v15
   (com fim de linha LF, igual ao publicado; confira o sha256 antes de derivar a próxima versão).
 - Agenda (no servidor): das **6h às 4h** da manhã seguinte, **30 ofertas** a cada 45 min, pausa de 25–70 s.
   Divisão (25/11/2026, pedido do dono): 5 brinquedos + 4 Natal/formatura (até 22/12) + 6 beleza e cosméticos + 6 moda feminina
@@ -83,7 +85,12 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   Para mandar ofertas a alguém: insira linhas com `oferta` = {marketplace, titulo, preco_por, preco_de, link,
   imagem} (o texto sai no formato do grupo). Número do dono: 553897412120.
 - Vigia: mais de 10 min sem sinal no horário → aviso "parou"/"voltou" no Telegram do dono.
-- Atenção: o `PARAR.bat` do robô do WhatsApp mata todos os `node.exe` (inclusive o robô de lances).
+- **Robô do WhatsApp e robô de lances são independentes** (pedido do dono, 01/12/2026): pastas, laços e PARAR próprios.
+  `PARAR.bat` do WhatsApp (no desktop desde 14/11, no repositório desde 01/12) grava `DESLIGADO.flag` e chama `PARAR.ps1`, que
+  para só o laço `INICIAR-LOG.bat`/`INICIAR.bat` desta pasta com `taskkill /T` (node + Chrome do robô); nunca `taskkill /im node.exe`.
+  Com `DESLIGADO.flag` nada religa (`INICIAR*.bat`, `INICIAR-OCULTO.vbs`, `ROBO-OCULTO.vbs`); `LIGAR.bat` apaga o flag e liga.
+  O robô de lances (`C:\LicitaPro\robo-lances`, `main.js`, projeto LicitaPro) para pelo próprio `PARAR.bat` (`robo.pid`).
+  O `robo.log` fica travado enquanto o robô roda (a data no Explorer não muda; a transferência do AnyViewer fica em 0%).
 
 ## Robô de Stories do Instagram (`robo-stories/`)
 - Python + **instagrapi (não oficial)**: posta Stories com a **figurinha de link** na conta principal.

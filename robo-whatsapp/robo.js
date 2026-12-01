@@ -96,6 +96,7 @@ async function achaDestinos() {
 const falhas_links = [];
 
 let falhas = 0;
+let caiuEm = 0; // v15: quando a conexão caiu (0 = conectado ou nunca caiu)
 async function conectar() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(AQUI, "sessao"));
   const { version } = await fetchLatestBaileysVersion();
@@ -111,6 +112,7 @@ async function conectar() {
     if (connection === "open") {
       pronto = true;
       falhas = 0;
+      caiuEm = 0;
       try { fs.unlinkSync(path.join(AQUI, "qr.png")); } catch { /* tanto faz */ }
       log("WhatsApp conectado.");
       await achaDestinos();
@@ -119,6 +121,7 @@ async function conectar() {
     }
     if (connection === "close") {
       pronto = false;
+      if (!caiuEm) caiuEm = Date.now();
       const codigo = lastDisconnect?.error?.output?.statusCode;
       if (codigo === DisconnectReason.loggedOut) { log("Este número foi desconectado do WhatsApp. Apague a pasta 'sessao' e conecte de novo."); process.exit(1); }
       // 403 = o WhatsApp recusou este aparelho/número. Insistir de 5 em 5 s (como em 12–13/11, 7 mil vezes)
@@ -582,8 +585,16 @@ async function verAtualizacao() {
   } catch (e) { log("Não consegui checar atualização:", e.message); }
 }
 
+// v15 (01/12/2026): em 30/11 às 21h21 a conexão caiu e o robô ficou 11 h sem reconectar (o processo seguia vivo,
+// só checando atualização). Sem conexão há mais de 40 min (passa da espera de 30 min do 403): sai, e o INICIAR religa em 10 s.
+function vigiaConexao() {
+  if (pronto || !caiuEm || Date.now() - caiuEm < 40 * 60e3) return;
+  log("Sem conexão com o WhatsApp há mais de 40 min. Reiniciando o robô…");
+  api({ acao: "erro", mensagem: "Sem conexão com o WhatsApp há 40 min; o robô reiniciou sozinho." }).catch(() => {}).finally(() => process.exit(1));
+}
+
 log(`Robô versão ${VERSAO}.`);
 await conectar();
 // v14: o laço antigo do Mercado Livre produto a produto (lerListaML / ml_precos_pendentes) foi desligado; ficou lerOfertasML.
 // 41 s não coincide com os outros laços (20, 37 e 60 s), ver nota da v13.
-if (modo === "ligado") { setInterval(() => rodar(false), 60 * 1000); setInterval(mandarPrivadas, 20 * 1000); setInterval(lerOfertasML, 41 * 1000); setInterval(lerAmazon, 37 * 1000); setInterval(verAtualizacao, 30 * 60 * 1000); }
+if (modo === "ligado") { setInterval(() => rodar(false), 60 * 1000); setInterval(mandarPrivadas, 20 * 1000); setInterval(lerOfertasML, 41 * 1000); setInterval(lerAmazon, 37 * 1000); setInterval(verAtualizacao, 30 * 60 * 1000); setInterval(vigiaConexao, 60 * 1000); }
