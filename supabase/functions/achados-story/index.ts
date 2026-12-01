@@ -334,6 +334,7 @@ async function whatsappAgendado() {
 //   { acao: "story_teste" }             → 1 oferta agora, sem mexer na agenda
 //   { acao: "story_confirmar", id, erro? } → marca o Story como postado (ou guarda o erro)
 //   { acao: "story_aviso", mensagem }   → avisa o dono no Telegram (ex.: o Instagram pediu login de novo)
+//   { acao: "story_metricas", seguidores, seguindo, seguidos_robo, voltaram, lidos, por_dia } → medição diária (achados_ig_metricas)
 const noHorario = (h: number, ini: number, fim: number) => (ini < fim ? h >= ini && h < fim : h >= ini || h < fim);
 async function sha256hex(t: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -462,6 +463,19 @@ async function roboStory(chave: string, body: Oferta) {
     const agora = new Date().toISOString();
     await db.from("achados_ofertas").update({ ig_postado_em: agora, story_em: agora, canais: [...new Set([...(o.canais || []), "instagram"])] }).eq("id", o.id);
     await db.from("achados_config").update({ ig_ultimo_post: agora, ig_msg: `Story com link publicado pelo robô: #${o.num} ${String(o.titulo).slice(0, 60)}` }).eq("dono", c.dono);
+    return json({ ok: true });
+  }
+  if (body.acao === "story_metricas") {
+    // v14 (01/12/2026, pedido do dono): medição diária do robô v4 — seguidores/seguindo do perfil e quantas das contas
+    // que o robô seguiu seguem de volta. Uma linha por dia (a última medição do dia vale).
+    const n = (v: unknown) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(0, Math.round(Number(v))) : null);
+    const pd = body.por_dia && typeof body.por_dia === "object" && !Array.isArray(body.por_dia) ? body.por_dia : null;
+    const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const { error } = await db.from("achados_ig_metricas").upsert({
+      dono: c.dono, dia, seguidores: n(body.seguidores), seguindo: n(body.seguindo), seguidos_robo: n(body.seguidos_robo),
+      voltaram: n(body.voltaram), lidos: n(body.lidos), por_dia: pd, medido_em: new Date().toISOString(),
+    }, { onConflict: "dono,dia" });
+    if (error) return json({ erro: error.message }, 500);
     return json({ ok: true });
   }
   if (body.acao === "story_aviso") {

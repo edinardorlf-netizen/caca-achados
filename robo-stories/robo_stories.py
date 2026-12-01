@@ -48,7 +48,7 @@ from instagrapi.exceptions import (
 )
 from instagrapi.types import StoryLink
 
-VERSAO = 3
+VERSAO = 4
 AQUI = Path(__file__).resolve().parent
 SESSAO = AQUI / "sessao-instagram.json"
 URL_PADRAO = "https://airbtbqorhrrzqhucmzu.supabase.co/functions/v1/achados-story"
@@ -66,6 +66,11 @@ ESTADO_SEGUIR = AQUI / "seguir-estado.json"
 SEGUIR_MAX = 30
 META_RAMPA = [(3, 10), (7, 20)]  # nos 3 primeiros dias até 10/dia; até o 7º dia até 20/dia; depois a meta
 PAUSA_SEGUIR_BLOQUEIO = 48 * 3600
+
+# v4 (01/12/2026, pedido do dono): uma vez por dia, depois desta hora, mede seguidores/seguindo do perfil e quantas
+# das contas que o robô seguiu seguem o perfil de volta (1 consulta do perfil + a lista de seguidores, até 1000).
+HORA_METRICAS = 12
+MAX_SEGUIDORES_LIDOS = 1000
 
 # Atualização sozinha e configuração vinda do servidor
 INTERVALO_SINC = 30 * 60
@@ -392,6 +397,37 @@ def seguir_um(cl):
     return cl
 
 
+def medir_metricas(cl):
+    """Uma vez por dia (depois de HORA_METRICAS): manda para o servidor os números do perfil. Devolve o cliente."""
+    e = ler_estado()
+    if e.get("metricas_dia") == _hoje() or time.localtime().tm_hour < HORA_METRICAS:
+        return cl
+    try:
+        eu = str(cl.user_id)
+        info = cl.user_info(eu)
+        meus = {str(k) for k in cl.user_followers(eu, amount=MAX_SEGUIDORES_LIDOS).keys()}
+        seguidos = e["seguidos"]
+        por_dia = {}
+        for pk, dia in seguidos.items():
+            d = por_dia.setdefault(dia, [0, 0])
+            d[0] += 1
+            if pk in meus:
+                d[1] += 1
+        voltaram = sum(v[1] for v in por_dia.values())
+        api({"acao": "story_metricas", "seguidores": info.follower_count, "seguindo": info.following_count,
+             "seguidos_robo": len(seguidos), "voltaram": voltaram, "lidos": len(meus), "por_dia": por_dia})
+        log(f"Métricas: {info.follower_count} seguidores, seguindo {info.following_count}; "
+            f"{voltaram} de {len(seguidos)} contas seguidas pelo robô seguem de volta.")
+    except (LoginRequired, ChallengeRequired):
+        return esperar_conexao()
+    except Exception as ex:  # noqa: BLE001  (limite do Instagram, internet...): tenta de novo amanhã
+        log(f"Métricas: falhou ({str(ex)[:160]}).")
+    e = ler_estado()
+    e["metricas_dia"] = _hoje()
+    gravar_estado(e)
+    return cl
+
+
 def seguir_teste():
     try:
         sincronizar()
@@ -454,6 +490,7 @@ def ligado(teste=False):
         except Exception as e:  # noqa: BLE001  (internet, servidor fora do ar...)
             log(f"Erro: {e}")
         cl = seguir_um(cl)
+        cl = medir_metricas(cl)
         time.sleep(60 + random.randint(0, 30))
 
 

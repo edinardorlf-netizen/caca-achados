@@ -115,6 +115,13 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   [{nome, conteudo, sha256}] (só `robo_stories.py`; confere sha256 e compila antes de trocar; depois sai e o .bat
   religa). Para publicar: insira a versão nova em `story_codigo` com o sha256 do conteúdo UTF-8.
   A v3 em si precisa ser copiada à mão uma vez no desktop.
+- **v4 (01/12/2026, pedido do dono): métricas do perfil.** Uma vez por dia, depois das 12h (`HORA_METRICAS`), o robô lê
+  `user_info` (seguidores/seguindo) e a lista de seguidores (até 1000) e conta quantas das contas que ele seguiu
+  (`seguir-estado.json` → `seguidos`) seguem de volta, também por dia em que seguiu. Manda pela ação `story_metricas`
+  (achados-story v14) → tabela `achados_ig_metricas` (dono, dia, seguidores, seguindo, seguidos_robo, voltaram, lidos,
+  por_dia {dia: [seguidas, voltaram]}). Marca `metricas_dia` no estado; falha = tenta no dia seguinte. Ponto de partida
+  anotado à mão: 01/12 580 seguidores / 829 seguindo (página pública). Migração `20261201_ig_metricas.sql`.
+  Publicada em `story_codigo` v4 (sha 1684cc83…); a primeira `story_codigo` (antes o desktop estava na v3 copiada à mão).
 
 ## Mercado Livre pelo navegador (25/11/2026)
 - **PAUSADO pelo dono em 25/11 19:10** até resolver o bloqueio (tela de verificação no Chrome do robô; consulta 498450570 no suporte do ML): `ml_preco_ativo` = false, cron `achados-ml-buscar` desligado, ofertas meli ativas guardadas em `achados_ml_pausa` e marcadas 'descartada' (como voltar: `supabase/migrations/20261125_ml_pausa.sql`).
