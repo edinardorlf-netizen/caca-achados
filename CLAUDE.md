@@ -248,9 +248,16 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   "AliExpress" em Ajustes (`achados_salvar_ali`). achados-zap v33: "na AliExpress" no texto e AliExpress em `garantirLojas`.
   achados-story: rótulo "AliExpress" no código local, ainda não publicado (até lá a arte mostra "Achado").
   Migração `20261204_aliexpress.sql`.
-- Próximo: **Awin** (Casas Bahia, Americanas, Kabum, Netshoes, Centauro…). Quando ele avisar
-  que tem as chaves: criar um lugar no app para colar (cofre, como a Shopee) e uma função de busca no padrão
-  da `achados-shopee`.
+- **Awin (04/12/2026):** conta de afiliado **3177559** aprovada (pessoa física, sem taxa), verificação em duas etapas ligada
+  pelo dono. Token de acesso pessoal "Caca Achados" (vence **04/03/2027**; a Awin avisa 7 dias antes) no vault
+  (`achados_config.awin_token_id`, lido por `achados_awin_segredo`, só service_role). API: `https://api.awin.com/publishers/3177559/...`
+  com `Authorization: Bearer`. Em 04/12 pedida parceria com 30 lojas BR (KaBuM, Carrefour, Centauro, Decathlon, Electrolux,
+  Brastemp, Consul, Fast Shop, Samsung, Motorola, Natura, O Boticário, Avon, Beleza na Web, Nike, adidas, Puma, Dafiti, C&A,
+  Riachuelo, Mobly, MadeiraMadeira, Petz, Cobasi, Lego, JBL, Polishop, Webcontinental, Pague Menos, Drogaria Araujo) — todas
+  "Aprovação Pendente". Não há Casas Bahia na Awin BR. Pedido de parceria pela UI clássica (ui.awin.com/.../merchant-profile/ID →
+  "Fazer Parte do Programa", form #joinProgrammeForm; o POST direto por fetch dá 404, só funciona com a página aberta).
+  Busca de ofertas: **ainda não feita** e `awin_ativo` = false (o dono pediu para não enviar nada novo sem ele mandar).
+  Migração `20261204_awin.sql`.
 - Regras da Amazon: nada de compras próprias ou combinadas.
 
 ## Regras de trabalho
