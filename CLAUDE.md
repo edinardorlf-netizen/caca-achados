@@ -236,7 +236,7 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
 - Shopee e Mercado Livre: automáticos. Amazon: tag `ocaradosach08-20`; a API só libera com 10 vendas em
   30 dias (ainda não). Magalu: sem API de ofertas para afiliados (links à mão). Mensagens iguais para todas as
   lojas, sem o aviso "link de afiliado" no texto.
-- **AliExpress (04/12/2026, ligada):** afiliado aprovado (Portals, conta AliExpress do dono pelo Google), desenvolvedor
+- **AliExpress (04/12/2026) — PAUSADA pelo dono às 18h59 (nada enviado; como voltar no fim de `20261204_aliexpress.sql`):** afiliado aprovado (Portals, conta AliExpress do dono pelo Google), desenvolvedor
   "Affiliates (individual)" aprovado no openservice.aliexpress.com, app **Caca Achados** (Affiliates API, status Test,
   1000 chamadas/min; App Key 563826), Tracking ID **`cacaachados`**. "Advanced API" (hotproduct.query, mais vendidos)
   pedida em 04/12, **Pending**; sem ela a busca segue só por palavra. Função **`achados-ali`** (gateway api-sg.aliexpress.com/sync,

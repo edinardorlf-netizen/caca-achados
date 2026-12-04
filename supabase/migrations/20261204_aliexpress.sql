@@ -64,3 +64,10 @@ alter table public.achados_ali_entrega enable row level security;
 -- só funciona com um código válido e não usado).
 
 -- Busca automática: cron achados-ali-buscar ('35 */2 * * *') chama achados-ali?tarefa=buscar
+
+-- PAUSA (04/12/2026 18h59, pedido do dono: "espere e não envie nada do AliExpress"): ali_ativo = false e as 188 ofertas
+-- da fila guardadas em achados_ali_pausa e marcadas 'descartada'. Nenhuma tinha saído no grupo.
+-- Para voltar: update achados_ofertas o set status = p.status, criado_em = now() from achados_ali_pausa p where o.id = p.id;
+--              update achados_config set ali_ativo = true where dono = '<dono>';
+create table if not exists achados_ali_pausa (id uuid primary key, status text, pausado_em timestamptz default now());
+alter table achados_ali_pausa enable row level security;
