@@ -319,6 +319,25 @@
     </div>
     <div class="layout" style="margin-top:14px">
       <div class="card">
+        <h2>AliExpress</h2>
+        <div class="status-ml" id="ali-status"><span class="ponto"></span> Carregando…</div>
+        <p class="hint" id="ali-sinc"></p>
+        <ol class="passos">
+          <li>Em <a href="https://openservice.aliexpress.com/app/index.htm" target="_blank" rel="noopener">openservice.aliexpress.com</a> › App Console › app <b>Caca Achados</b> › Manage, copie o <b>App Key</b> e o <b>App Secret</b>.</li>
+          <li>O <b>Tracking ID</b> fica em <a href="https://portals.aliexpress.com/affiportals/web/tracking_id.htm" target="_blank" rel="noopener">Portals › Account › Tracking ID</a> (o nosso é <code>cacaachados</code>).</li>
+          <li>Cole abaixo. O Secret fica no cofre do banco.</li>
+        </ol>
+        <form id="f-ali" class="fgrid" style="margin-top:10px" novalidate>
+          <label class="f" for="ali-key">App Key<input class="in" id="ali-key" inputmode="numeric" autocomplete="off"></label>
+          <label class="f" for="ali-sec">App Secret<input class="in" id="ali-sec" type="password" autocomplete="off" placeholder="Deixe em branco para manter"></label>
+          <label class="f" for="ali-trk">Tracking ID<input class="in" id="ali-trk" autocomplete="off"></label>
+          <div class="f" style="justify-content:flex-end"><button class="btn" type="submit" id="ali-salvar">Salvar</button></div>
+        </form>
+        <p class="hint" id="ali-msg"></p>
+      </div>
+    </div>
+    <div class="layout" style="margin-top:14px">
+      <div class="card">
         <h2>Amazon</h2>
         <p class="hint" id="amz-status"></p>
         <ol class="passos">
@@ -474,6 +493,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=2"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

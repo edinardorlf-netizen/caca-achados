@@ -2,7 +2,7 @@
    Fila de promoções de afiliado com posts prontos. Dados no Supabase (só o dono vê). */
 const CFG = window.ACHADOS_CONFIG;
 const sb = supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true } });
-const FN = `${CFG.url}/functions/v1/achados-ml`, FN_SHP = `${CFG.url}/functions/v1/achados-shopee`, FN_ST = `${CFG.url}/functions/v1/achados-story`, FN_EST = `${CFG.url}/functions/v1/achados-estudio`, FN_LINK = `${CFG.url}/functions/v1/achados-link`;
+const FN = `${CFG.url}/functions/v1/achados-ml`, FN_SHP = `${CFG.url}/functions/v1/achados-shopee`, FN_ST = `${CFG.url}/functions/v1/achados-story`, FN_EST = `${CFG.url}/functions/v1/achados-estudio`, FN_LINK = `${CFG.url}/functions/v1/achados-link`, FN_ALI = `${CFG.url}/functions/v1/achados-ali`;
 
 const MKT = {
   shopee:{nome:"Shopee",cor:"var(--shopee)",
@@ -17,6 +17,9 @@ const MKT = {
   tiktok:{nome:"TikTok Shop",cor:"var(--tiktok)",
     links:[["TikTok Shop","https://www.tiktok.com/shop"]],
     dica:"No app: Perfil › Central de criadores › Afiliados › Mercado de produtos. Adicione à sua vitrine e use nas lives e vídeos (carrinho laranja)."},
+  aliexpress:{nome:"AliExpress",cor:"var(--aliexpress)",
+    links:[["Portal de afiliados","https://portals.aliexpress.com/"],["Ofertas","https://pt.aliexpress.com/"]],
+    dica:"Com o App Key, o App Secret e o Tracking ID salvos em Ajustes, as ofertas da AliExpress entram na fila sozinhas, já com o seu link de afiliado."},
   outro:{nome:"Outra loja",cor:"var(--outro)",links:[],dica:""},
 };
 let igPronto = false, stAtual = null;
@@ -468,7 +471,7 @@ async function chamarML(acao, extra={}, url=FN){
 }
 async function carregarML(){
   const [st, cf, ts, ss, is] = await Promise.all([ sb.rpc("achados_ml_status"),
-    sb.from("achados_config").select("ml_client_id,ml_categorias,ml_categorias_nomes,desconto_min,ml_afiliado_query,ml_afiliado_em,tg_ativo,tg_intervalo_min,tg_qtd,tg_hora_ini,tg_hora_fim,tg_modo,tg_desconto_min,tg_ultimo_post,tg_msg,ig_ativo,ig_intervalo_min,ig_hora_ini,ig_hora_fim,ig_desconto_min,ig_ultimo_post,ig_msg,ig_usuario,alerta_ativo,alerta_min,alerta_chat_id,alerta_msg,wa_ativo,zap_ativo,wa_intervalo_min,wa_qtd,wa_hora_ini,wa_hora_fim,wa_desconto_min,wa_ultimo_aviso,wa_msg,shp_app_id,shp_ativo,shp_palavras,shp_top,shp_desconto_min,shp_comissao_min,shp_sinc_em,shp_sinc_ok,shp_sinc_msg,amz_tag,vit_slug,vit_telegram,vit_whatsapp,vit_instagram,vit_tiktok,assinatura,hashtag,vit_logo,rec_robo,rec_estudio,zap_chave_hash").maybeSingle(),
+    sb.from("achados_config").select("ml_client_id,ml_categorias,ml_categorias_nomes,desconto_min,ml_afiliado_query,ml_afiliado_em,tg_ativo,tg_intervalo_min,tg_qtd,tg_hora_ini,tg_hora_fim,tg_modo,tg_desconto_min,tg_ultimo_post,tg_msg,ig_ativo,ig_intervalo_min,ig_hora_ini,ig_hora_fim,ig_desconto_min,ig_ultimo_post,ig_msg,ig_usuario,alerta_ativo,alerta_min,alerta_chat_id,alerta_msg,wa_ativo,zap_ativo,wa_intervalo_min,wa_qtd,wa_hora_ini,wa_hora_fim,wa_desconto_min,wa_ultimo_aviso,wa_msg,shp_app_id,shp_ativo,shp_palavras,shp_top,shp_desconto_min,shp_comissao_min,shp_sinc_em,shp_sinc_ok,shp_sinc_msg,ali_app_key,ali_secret_id,ali_tracking_id,ali_ativo,ali_sinc_em,ali_sinc_ok,ali_sinc_msg,amz_tag,vit_slug,vit_telegram,vit_whatsapp,vit_instagram,vit_tiktok,assinatura,hashtag,vit_logo,rec_robo,rec_estudio,zap_chave_hash").maybeSingle(),
     sb.rpc("achados_tg_status"), sb.rpc("achados_shp_status"), sb.rpc("achados_ig_status") ]);
   const s = (st.data||[])[0] || {};
   cfgML = cf.data || { ml_categorias:[], ml_categorias_nomes:{}, desconto_min:20 };
@@ -484,7 +487,7 @@ async function carregarML(){
   $("#ml-min").value = cfgML.desconto_min ?? 20;
   if(s.conectado && !catsML){ try{ catsML = (await chamarML("categorias")).categorias || []; }catch(e){ $("#ml-cats").innerHTML = `<span class="erro">${esc(errMsg(e))}</span>`; } }
   renderCats(s.conectado);
-  renderAfiliado(); renderTelegram((ts.data||[])[0] || {}); renderShopee((ss.data||[])[0] || {}); renderInstagram((is.data||[])[0] || {}); renderAlerta(); renderWhatsApp();
+  renderAfiliado(); renderTelegram((ts.data||[])[0] || {}); renderShopee((ss.data||[])[0] || {}); renderAli(); renderInstagram((is.data||[])[0] || {}); renderAlerta(); renderWhatsApp();
   amzTag = cfgML.amz_tag || null; $("#amz-tag").value = amzTag || "";
   const vurl = new URL("vitrine.html", location.href); if(cfgML.vit_slug) vurl.searchParams.set("c", cfgML.vit_slug);
   $("#vit-url").value = cfgML.vit_slug ? vurl.toString() : "Defina o endereço da Vitrine no cartão Sua marca"; $("#vit-abrir").href = vurl.toString(); $("#vit-abrir").hidden = !cfgML.vit_slug;
@@ -549,6 +552,26 @@ $("#f-shp").addEventListener("submit", async (e)=>{
   try{ const r = await chamarML("testar", {}, FN_SHP); $("#shp-msg").textContent = "Shopee conectada!" + (r.exemplo ? ` Exemplo: ${r.exemplo.titulo}` : ""); }
   catch(err){ $("#shp-msg").textContent = errMsg(err); }
   $("#shp-salvar").disabled=false; carregarML();
+});
+function renderAli(){
+  const ok = !!(cfgML.ali_app_key && cfgML.ali_secret_id && cfgML.ali_tracking_id);
+  $("#ali-status").innerHTML = ok ? `<span class="ponto ${cfgML.ali_sinc_ok===false?"":"on"}"></span> Chaves salvas · Tracking ID <b>${esc(cfgML.ali_tracking_id)}</b>${cfgML.ali_ativo?" · busca automática <b>ligada</b>":" · busca automática desligada"}` : `<span class="ponto"></span> Ainda não conectado.`;
+  $("#ali-sinc").textContent = cfgML.ali_sinc_em ? `Última busca: ${new Date(cfgML.ali_sinc_em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${cfgML.ali_sinc_msg||""}` : (cfgML.ali_sinc_msg||"");
+  $("#ali-key").value = cfgML.ali_app_key || ""; $("#ali-trk").value = cfgML.ali_tracking_id || "cacaachados";
+}
+$("#f-ali").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const k = $("#ali-key").value.trim(), sec = $("#ali-sec").value.trim(), trk = $("#ali-trk").value.trim();
+  if(!/^\d{4,20}$/.test(k)){ $("#ali-msg").textContent="O App Key da AliExpress é só números."; return; }
+  if(!trk){ $("#ali-msg").textContent="Informe o Tracking ID."; return; }
+  $("#ali-salvar").disabled=true; $("#ali-msg").textContent="Salvando…";
+  const { error } = await sb.rpc("achados_salvar_ali", { p_app_key: k, p_secret: sec || null, p_tracking: trk });
+  $("#ali-sec").value="";
+  if(error){ $("#ali-msg").textContent = error.message; $("#ali-salvar").disabled=false; return; }
+  $("#ali-msg").textContent = "Salvo no cofre. Testando a conexão…";
+  try{ const r = await chamarML("testar", {}, FN_ALI); $("#ali-msg").textContent = "AliExpress conectada!" + (r.exemplo ? ` Exemplo: ${r.exemplo.titulo} (R$ ${r.exemplo.preco})` : ""); }
+  catch(err){ $("#ali-msg").textContent = "Chaves salvas, mas o teste falhou: " + errMsg(err); }
+  $("#ali-salvar").disabled=false; carregarML();
 });
 $("#shp-salvar-busca").onclick = async () => {
   const lim = (v,a,b,d) => { const n = Number(v); return isFinite(n) && v!=="" ? Math.max(a, Math.min(b, n)) : d; };
@@ -844,7 +867,7 @@ $("#vd-lista").addEventListener("click", async (e)=>{
 });
 
 // ---------- Cupons bônus ----------
-const LOJA_CP = { shopee:"Shopee", meli:"Mercado Livre", amazon:"Amazon", tiktok:"TikTok Shop" };
+const LOJA_CP = { shopee:"Shopee", meli:"Mercado Livre", amazon:"Amazon", tiktok:"TikTok Shop", aliexpress:"AliExpress" };
 async function carregarCupons(){
   const { data, error } = await sb.from("achados_cupons").select("*").order("criado_em",{ascending:false}).limit(100);
   if(error){ $("#cp-lista").innerHTML = `<p class="hint">Não consegui carregar: ${esc(error.message)}</p>`; return; }
