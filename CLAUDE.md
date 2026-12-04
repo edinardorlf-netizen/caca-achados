@@ -31,6 +31,7 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   - `achados-kiwify` — webhook da Kiwify (HMAC-SHA1 do corpo cru com o token em `segredos.kiwify_webhook`,
     `?signature=`); libera, renova e pausa. Hoje o token é de TESTE: o dono ainda vai criar a conta na Kiwify.
   - `achados-estudio` — Estúdio IA (complemento, "em desenvolvimento").
+  - `achados-ali` — AliExpress (Affiliates API; ver seção Afiliados).
   - O `index.ts` completo é o que vai ao ar (deploy pelo MCP do Supabase ou `supabase functions deploy`).
 - Migrações: `supabase/migrations` (as recentes; parte do esquema antigo foi aplicada direto no banco).
 - Crons (pg_cron): achados-shopee-buscar (:50), achados-ml-buscar (:20), achados-postar (*/10),
@@ -235,8 +236,19 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
 - Shopee e Mercado Livre: automáticos. Amazon: tag `ocaradosach08-20`; a API só libera com 10 vendas em
   30 dias (ainda não). Magalu: sem API de ofertas para afiliados (links à mão). Mensagens iguais para todas as
   lojas, sem o aviso "link de afiliado" no texto.
-- Próximos: **AliExpress** (API de afiliados; o dono vai se cadastrar no portals.aliexpress.com e gerar App Key,
-  App Secret e Tracking ID) e **Awin** (Casas Bahia, Americanas, Kabum, Netshoes, Centauro…). Quando ele avisar
+- **AliExpress (04/12/2026, ligada):** afiliado aprovado (Portals, conta AliExpress do dono pelo Google), desenvolvedor
+  "Affiliates (individual)" aprovado no openservice.aliexpress.com, app **Caca Achados** (Affiliates API, status Test,
+  1000 chamadas/min; App Key 563826), Tracking ID **`cacaachados`**. "Advanced API" (hotproduct.query, mais vendidos)
+  pedida em 04/12, **Pending**; sem ela a busca segue só por palavra. Função **`achados-ali`** (gateway api-sg.aliexpress.com/sync,
+  sign_method sha256 = HMAC-SHA256 do App Secret sobre k1v1k2v2… em ordem): `product.query` com 5 palavras por vez em rodízio
+  (`ali_palavras`, vazio = lista padrão; `ali_cursor`), BRL/PT/ship_to BR, desconto ≥ `ali_desconto_min` (30); link curto por
+  `link.generate` (o promotion_link da busca tem ~1.000 caracteres). Grava marketplace/fonte 'aliexpress', `ali_id` (único por dono),
+  `link_auto` false. Cron `achados-ali-buscar` ('35 */2 * * *'). `ali_ativo` liga/desliga. Chaves: `achados_config.ali_app_key`,
+  `ali_tracking_id`, Secret no vault (`ali_secret_id`, lido por `achados_ali_segredo`, só service_role); o app tem o quadro
+  "AliExpress" em Ajustes (`achados_salvar_ali`). achados-zap v33: "na AliExpress" no texto e AliExpress em `garantirLojas`.
+  achados-story: rótulo "AliExpress" no código local, ainda não publicado (até lá a arte mostra "Achado").
+  Migração `20261204_aliexpress.sql`.
+- Próximo: **Awin** (Casas Bahia, Americanas, Kabum, Netshoes, Centauro…). Quando ele avisar
   que tem as chaves: criar um lugar no app para colar (cofre, como a Shopee) e uma função de busca no padrão
   da `achados-shopee`.
 - Regras da Amazon: nada de compras próprias ou combinadas.

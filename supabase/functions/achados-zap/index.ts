@@ -24,7 +24,7 @@ const pontuacao = (o: Oferta) => Math.round((descontoDe(o) || 0) * 1.2 + (o.comi
 const PRAZO_PRIO_H = 48;
 const idadeH = (o: Oferta) => (Date.now() - Date.parse(o.criado_em)) / 3600e3;
 const nota = (o: Oferta) => pontuacao(o) - idadeH(o) * 0.5 - (idadeH(o) > PRAZO_PRIO_H ? 1000 : 0);
-const LOJA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop" };
+const LOJA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop", aliexpress: "na AliExpress" };
 
 const curto = (t: string, n = 70) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…"; };
 const cabecalho = (d: number | null) => (d && d >= 60 ? "🚨 PREÇO ABSURDO" : d && d >= 40 ? "🔥 ACHADÃO" : "🛒 ACHADO");
@@ -137,7 +137,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
 // Toda rodada leva ofertas de todas as lojas que têm oferta na fila (pedido do dono, 27/11/2026).
 // Cada loja ganha pelo menos LOJA_MIN vagas (rodada pequena: 1); a vaga sai da loja que tem mais, de preferência de uma
 // oferta fora de campanha e do fim da lista (a de menor prioridade). Sem oferta daquela loja na fila, nada muda.
-const LOJAS = ["shopee", "amazon", "meli"];
+const LOJAS = ["shopee", "amazon", "meli", "aliexpress"];
 async function garantirLojas(dono: string, out: Oferta[], qtd: number, minDesc: number, maxAfil: number | null, camps: Campanha[]) {
   if (qtd < 2) return out;
   const min = qtd >= 15 ? 3 : 1;

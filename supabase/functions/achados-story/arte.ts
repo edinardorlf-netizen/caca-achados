@@ -12,7 +12,7 @@ export type Recursos = { fontes: { w500: ArrayBuffer; w700: ArrayBuffer; w900: A
 export type Modo = "bio" | "link";
 
 const LOJA: Record<string, [string, string]> = {
-  shopee: ["Shopee", "#EE4D2D"], meli: ["Mercado Livre", "#FFE600"], amazon: ["Amazon", "#FF9900"],
+  shopee: ["Shopee", "#EE4D2D"], meli: ["Mercado Livre", "#FFE600"], amazon: ["Amazon", "#FF9900"], aliexpress: ["AliExpress", "#E62E04"],
   tiktok: ["TikTok Shop", "#FE2C55"], outro: ["Achado", "#FFFFFF"],
 };
 const PRETO = "#16140F", AMARELO = "#FFC81E", CINZA = "#CFC9BB";

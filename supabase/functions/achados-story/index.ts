@@ -240,7 +240,7 @@ async function alertasAgendados() {
 // O WhatsApp não tem jeito oficial de postar em grupos sozinho. Então, nos horários marcados, o bot
 // te manda (no particular do Telegram) a oferta da vez com um botão que abre o WhatsApp com o texto
 // pronto: você só escolhe o grupo/canal e envia.
-const LOJA_WA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop" };
+const LOJA_WA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop", aliexpress: "na AliExpress" };
 const resumir = (t: string, n = 70) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…"; };
 const cabecalho = (d: number | null) => (d && d >= 60 ? "🚨 PREÇO ABSURDO" : d && d >= 40 ? "🔥 ACHADÃO" : "🛒 ACHADO");
 function textoWhatsApp(o: Oferta, lk: { tg?: string; wa?: string; nome?: string | null } = {}) {

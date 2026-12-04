@@ -53,3 +53,14 @@ alter table public.achados_ofertas drop constraint if exists achados_ofertas_fon
 alter table public.achados_ofertas add constraint achados_ofertas_fonte_check
   check (fonte = any (array['manual','ml','shopee','amazon','aliexpress']));
 alter table public.achados_config add column if not exists ali_cursor int not null default 0;
+
+-- Entrega única das chaves (código de uso único, 15 min): a página da AliExpress manda direto para o cofre,
+-- sem a chave passar pelo chat. Usado em 04/12/2026; o código fica só como hash.
+create table if not exists public.achados_ali_entrega (
+  codigo_hash text primary key, dono text not null, expira_em timestamptz not null, usado_em timestamptz
+);
+alter table public.achados_ali_entrega enable row level security;
+-- função achados_ali_receber(p_codigo, p_app_key, p_secret, p_tracking): ver o banco (security definer, anon pode chamar,
+-- só funciona com um código válido e não usado).
+
+-- Busca automática: cron achados-ali-buscar ('35 */2 * * *') chama achados-ali?tarefa=buscar
