@@ -258,6 +258,14 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   "Fazer Parte do Programa", form #joinProgrammeForm; o POST direto por fetch dá 404, só funciona com a página aberta).
   Busca de ofertas: **ainda não feita** e `awin_ativo` = false (o dono pediu para não enviar nada novo sem ele mandar).
   Migração `20261204_awin.sql`.
+- **Lomadee (04/12/2026):** conta de afiliado (pessoa física, grátis, saque por Pix) com o e-mail do dono; canal "O Cara dos Achados"
+  (WhatsApp, endereço `ocaradosachados`, id 670903c3-fc19-42d0-8693-efa4c548a347). Chave da API "Caca Achados" (todos os escopos,
+  vence **04/12/2027**) no vault (`achados_config.lomadee_key_id`, lida por `achados_lomadee_segredo`, só service_role).
+  API: `https://api-beta.lomadee.com.br/affiliate/{brands,campaigns,products,shortener/url}` com `x-api-key`; 60 req/min
+  (products: 10/min, `search`, `price=de:ate` em centavos, `options[].pricing[{price,listPrice}]`). Deep link:
+  `https://lmdee.link/deep/ocaradosachados?url=<url codificada>&mdasc=<sub-id>`; marcas e campanhas já trazem `shortUrls` do canal.
+  Em 04/12: 129 marcas liberadas sem aprovação ("Mar Aberto", comissão 0,6–8%). Busca **ainda não feita** e
+  `lomadee_ativo` = false (só posta quando o dono mandar). Migração `20261204_lomadee.sql`.
 - Regras da Amazon: nada de compras próprias ou combinadas.
 
 ## Regras de trabalho
