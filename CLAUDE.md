@@ -62,7 +62,7 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   e diagnóstico de página vazia em `ml_preco_msg`; v6 trouxe
   package.json com `playwright-core`; o atualizador roda `npm install` e volta à anterior se falhar). `robo-whatsapp/robo.js` = v15
   (com fim de linha LF, igual ao publicado; confira o sha256 antes de derivar a próxima versão).
-- Agenda (no servidor): das **6h às 4h** da manhã seguinte, **30 ofertas** a cada 45 min, pausa de 25–70 s.
+- Agenda (no servidor): das **6h às 1h30** da manhã seguinte, **30 ofertas** a cada **90 min** (`wa_intervalo_min` = 90 desde 02/12/2026, pedido do dono; antes 45), pausa de 25–70 s.
   Divisão (25/11/2026, pedido do dono): 5 brinquedos + 4 Natal/formatura (até 22/12) + 6 beleza e cosméticos + 6 moda feminina
   + 9 normais. Campanhas `beleza-2026` (`%beleza%`, categoria nova "Beleza e Cosméticos") e `femininos-2026` (`%feminin%`,
   "Moda Feminina") sem data de fim, com crons `campanha-beleza-*` e `campanha-femininos-*` (busca/processa de 20 em 20 min, 8h–23h).
@@ -153,6 +153,9 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   só atualiza o preço, e 'descartada' que nunca saiu no WhatsApp (`postado_em` nulo) volta para 'nova'.
 - Liga/desliga: `achados_config.ml_desktop_ativo` (padrão false). Teste: `ml_desktop_teste` = true → o robô lê 1 página em até 5 min.
   `ml_preco_ativo` e o cron `achados-ml-buscar` continuam desligados.
+- 02/12/2026 15h23 (pedido do dono): teste do desktop ok (página 2: 48 lidos, 46 com desconto, 13 novos, link de afiliado certo) e
+  `ml_desktop_ativo` = true. A tarefa do notebook "ofertas-ml-notebook" foi PAUSADA a pedido do dono (02/12); religar só se ele pedir.
+  05/12/2026 (pedido do dono, após captcha em 3 dias seguidos na 3ª leitura): achados-zap **v34** limita a **2 leituras por dia, 1 página cada** (colunas `ml_ofertas_dia`, `ml_ofertas_leituras`, `ml_ofertas_max_dia` = 2 em `achados_config`). O robô v15 ainda sorteia 3 horários; o 3º recebe lista vazia. O teste (`ml_desktop_teste`) não conta.
 - Verificação/captcha (url ou título com verifica|captcha|account-verification|wall|robot): **não contorna**, avisa no WhatsApp
   particular do dono, para o Mercado Livre por 24 h e anota em `ml_preco_msg`.
 - Migração: `supabase/migrations/20261127_ml_desktop.sql`.
@@ -182,6 +185,20 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
 - Em 24/11 o Mercado Livre passou a recusar os preços para apps de terceiros (403 em `/products/{id}/items` e
   `/sites/MLB/search`; `/highlights` e `/products/{id}` ainda respondem, sem preço). A busca do `achados-ml` ficou em
   "0 conferidos".
+- 01/12/2026: teste do servidor continua 403 (`/products/{id}/items`: PA_UNAUTHORIZED_RESULT_FROM_POLICIES, blocked_by PolicyAgent;
+  `/sites/MLB/search`: forbidden). Token renova normal. Os 4 dados pedidos pelo suporte foram enviados no chat da consulta 498941848
+  (a 498450570 só aceita anexos). Cupons de Afiliado do ML ficam presos ao produto (etiqueta "Cupom Afiliado"; app: Afiliados e
+  Criadores → Cupons): a comissão é a do produto pelo link de afiliado, não do cupom.
+- 01/12/2026 (pedido do dono): tarefas agendadas do app do Claude no notebook: "ofertas-ml-notebook" (9h23/14h23/19h23, 2 páginas
+  das Ofertas do dia por vez, mesmo script/SQL de 30/11) e "conferir-suporte-ml" (a cada 2 h, 8h–22h, só leitura do chat 498941848,
+  da consulta 498450570 e do Gmail; anota em `ml-suporte-status.txt`). Ficam ligadas até o ML voltar ao normal.
+- Cupons da Shopee (01/12): os da página shopee.com.br/m/cupom-de-desconto são de resgate ("Eu quero"), sem código, e a maioria
+  vale só no dia. Cadastrados em `achados_cupons` com `codigo` = valor (ex.: "R$30 OFF"), `regra` = loja + condição e `link` =
+  link de afiliado da página de cupons https://s.shopee.com.br/1COO3wMDh (Link personalizado, sub_id "cupons").
+- 01/12/2026 20h18: atendimento humano do ML (Lilian, caso 499953868, aberto pelo assistente de Ajuda → Fale conosco → Chat) respondeu:
+  "após atualizações na plataforma e nas regras do programa, o uso de APIs está suspenso no momento"; talvez algumas APIs
+  voltem no futuro, sem previsão. Ou seja: o 403 não é erro do app; não adianta mexer no código. Seguir com a tarefa do notebook
+  (ofertas-ml-notebook) e a cupons-shopee-diarios (8h40).
 - Decisão do dono (risco aceito para a conta de afiliado): o **robô do WhatsApp v7** abre no Google Chrome do desktop (Edge se não houver Chrome)
   (playwright-core, perfil `perfil-mercadolivre-<navegador>`, `ML_NAVEGADOR` no config.env força outro, sem janela; `ML_JANELA=sim` no config.env mostra a janela) uma
   página a cada 4–7 min, das 7h às 23h: "Ofertas do dia" (8 páginas) e buscas `lista.mercadolivre.com.br/<palavra>_Desconto_N-100`

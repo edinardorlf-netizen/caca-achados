@@ -337,18 +337,27 @@ async function mlListaProxima(dono: string) {
   return { url: `https://lista.mercadolivre.com.br/${slug}_Desconto_${min}-100_NoIndex_True`, rotulo: `Busca: ${p}` };
 }
 // v28 (27/11/2026, pedido do dono): "Ofertas do dia" pelo robô do desktop, o mesmo procedimento das tarefas do notebook.
-// Só páginas 1–8, 2 por vez, em rodízio próprio (ml_ofertas_cursor); só com achados_config.ml_desktop_ativo.
+// Só páginas 1–8, 1 por vez (v34; antes 2), em rodízio próprio (ml_ofertas_cursor); só com achados_config.ml_desktop_ativo.
 const ML_BELEZA = /m[aá]scara|shampoo|k[eé]rastase|cerave|hidratante|capilar|cetaphil|eucerin|roche|elseve|perfume|secadora|barbeador/i;
 const ML_MIN_DESC = 15;
 // deno-lint-ignore no-explicit-any
 async function mlOfertasProxima(dono: string, body: any) {
-  const { data: cfg } = await db.from("achados_config").select("ml_desktop_ativo,ml_desktop_teste,ml_ofertas_cursor").eq("dono", dono).maybeSingle();
+  const { data: cfg } = await db.from("achados_config").select("ml_desktop_ativo,ml_desktop_teste,ml_ofertas_cursor,ml_ofertas_dia,ml_ofertas_leituras,ml_ofertas_max_dia").eq("dono", dono).maybeSingle();
   // so_teste: o robô pergunta a cada 5 min; com ml_desktop_teste = true lê 1 página agora e o pedido é apagado.
   if (body.so_teste) {
     if (!cfg?.ml_desktop_teste) return { paginas: [] };
     await db.from("achados_config").update({ ml_desktop_teste: false }).eq("dono", dono);
   } else if (!cfg?.ml_desktop_ativo) return { paginas: [], motivo: "ml_desktop_ativo desligado" };
-  const qtd = body.so_teste ? 1 : Math.min(2, Math.max(1, Number(body.qtd) || 2));
+  // v34 (05/12/2026, pedido do dono): no máximo ml_ofertas_max_dia leituras por dia (padrão 2), 1 página cada.
+  // O robô (v15) ainda sorteia 3 horários; a 3ª recebe lista vazia ("nada a ler agora"). O teste não conta.
+  if (!body.so_teste) {
+    const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    const feitas = cfg.ml_ofertas_dia === hoje ? Number(cfg.ml_ofertas_leituras || 0) : 0;
+    const max = cfg.ml_ofertas_max_dia ?? 2;
+    if (feitas >= max) return { paginas: [], motivo: `já leu ${feitas} vez(es) hoje (máximo ${max})` };
+    await db.from("achados_config").update({ ml_ofertas_dia: hoje, ml_ofertas_leituras: feitas + 1 }).eq("dono", dono);
+  }
+  const qtd = 1;
   const c = Number(cfg.ml_ofertas_cursor || 0);
   const paginas = [];
   for (let k = 0; k < qtd; k++) {
