@@ -266,6 +266,10 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   `https://lmdee.link/deep/ocaradosachados?url=<url codificada>&mdasc=<sub-id>`; marcas e campanhas já trazem `shortUrls` do canal.
   Em 04/12: 129 marcas liberadas sem aprovação ("Mar Aberto", comissão 0,6–8%). Busca **ainda não feita** e
   `lomadee_ativo` = false (só posta quando o dono mandar). Migração `20261204_lomadee.sql`.
+- **Magalu (05/12/2026):** Influenciador Magalu (antigo Magazine Você). O dono já tinha loja antiga no CPF, com o e-mail do Yahoo:
+  loja **`magazinein_2273025`** (store_name in_2273025), link `https://www.magazinevoce.com.br/magazinein_2273025/...`.
+  Painel: magazinevoce.com.br/admin; "Gerador de link" em ia.magalu.com.br/static/link.html. Sem API de ofertas (só navegador).
+  Dados bancários/PIX e cartão de visitas (bio/redes) ainda não salvos; nada é postado do Magalu até o dono mandar.
 - Regras da Amazon: nada de compras próprias ou combinadas.
 
 ## Regras de trabalho
