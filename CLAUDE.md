@@ -254,7 +254,9 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   com `Authorization: Bearer`. Em 04/12 pedida parceria com 30 lojas BR (KaBuM, Carrefour, Centauro, Decathlon, Electrolux,
   Brastemp, Consul, Fast Shop, Samsung, Motorola, Natura, O Boticário, Avon, Beleza na Web, Nike, adidas, Puma, Dafiti, C&A,
   Riachuelo, Mobly, MadeiraMadeira, Petz, Cobasi, Lego, JBL, Polishop, Webcontinental, Pague Menos, Drogaria Araujo) — todas
-  "Aprovação Pendente". Não há Casas Bahia na Awin BR. Pedido de parceria pela UI clássica (ui.awin.com/.../merchant-profile/ID →
+  "Aprovação Pendente". Em 05/12 mais 12: Havaianas, Hering, Vivara, Tok&Stok, Granado, Eudora, Oceane, Lojas Torra, YouCom,
+  Extrafarma, Wine, Evino (total 42 pendentes). Perfil completo em 05/12 (logo, nome "O Cara dos Achados", site = vitrine, descrição).
+  Casas Bahia (17629/85979) aparece como conta inativa na Awin. Pedido de parceria pela UI clássica (ui.awin.com/.../merchant-profile/ID →
   "Fazer Parte do Programa", form #joinProgrammeForm; o POST direto por fetch dá 404, só funciona com a página aberta).
   Busca de ofertas: **ainda não feita** e `awin_ativo` = false (o dono pediu para não enviar nada novo sem ele mandar).
   Migração `20261204_awin.sql`.
