@@ -269,7 +269,10 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
 - **Magalu (05/12/2026):** Influenciador Magalu (antigo Magazine Você). O dono já tinha loja antiga no CPF, com o e-mail do Yahoo:
   loja **`magazinein_2273025`** (store_name in_2273025), link `https://www.magazinevoce.com.br/magazinein_2273025/...`.
   Painel: magazinevoce.com.br/admin; "Gerador de link" em ia.magalu.com.br/static/link.html. Sem API de ofertas (só navegador).
-  Dados bancários/PIX e cartão de visitas (bio/redes) ainda não salvos; nada é postado do Magalu até o dono mandar.
+  Link de afiliado = URL do produto em magazineluiza.com.br + `?partner_id=3440&promoter_id=2273025` (+ utm opcionais),
+  conforme `ia.magalu.com.br/api/v1/links/resolve-store?store_name=in_2273025`; dá para montar sem o gerador.
+  Foto da loja = logo (05/12). Cartão de visitas (bio/redes) não salva pelo site; dados bancários são do dono.
+  Nada é postado do Magalu até o dono mandar.
 - Regras da Amazon: nada de compras próprias ou combinadas.
 
 ## Regras de trabalho
