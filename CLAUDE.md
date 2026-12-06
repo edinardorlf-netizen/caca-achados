@@ -268,6 +268,12 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   `https://lmdee.link/deep/ocaradosachados?url=<url codificada>&mdasc=<sub-id>`; marcas e campanhas já trazem `shortUrls` do canal.
   Em 04/12: 129 marcas liberadas sem aprovação ("Mar Aberto", comissão 0,6–8%). Busca **ainda não feita** e
   `lomadee_ativo` = false (só posta quando o dono mandar). Migração `20261204_lomadee.sql`.
+  **Busca ligada em 06/12/2026** (dono: "pode fazer o restante para começar a enviar"): função **`achados-lomadee`**
+  (api.lomadee.com.br, products 10 req/min, 3 lojas por vez da tabela `achados_lomadee_marcas` em rodízio por `buscado_em`,
+  2 páginas de 100 por loja, desconto ≥ `lomadee_desconto_min` (25) e ≤ 90%, no máx. 15 novas por loja/vez, link curto do canal
+  pelo encurtador (type Custom, `mdasc=whatsapp`), loja sem catálogo vira `usar` = false). Grava marketplace/fonte 'lomadee',
+  `loja` = nome da marca, `lmd_id` único. Cron `achados-lomadee-buscar` ('25 * * * *'). achados-zap v35: texto "na <loja>" e
+  'lomadee' em `garantirLojas` (3 por rodada). Preços do catálogo da Lomadee podem ter alguns dias ("Preço pode mudar").
 - **Magalu (05/12/2026):** Influenciador Magalu (antigo Magazine Você). O dono já tinha loja antiga no CPF, com o e-mail do Yahoo:
   loja **`magazinein_2273025`** (store_name in_2273025), link `https://www.magazinevoce.com.br/magazinein_2273025/...`.
   Painel: magazinevoce.com.br/admin; "Gerador de link" em ia.magalu.com.br/static/link.html. Sem API de ofertas (só navegador).

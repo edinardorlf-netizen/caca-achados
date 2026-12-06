@@ -20,6 +20,11 @@ const MKT = {
   aliexpress:{nome:"AliExpress",cor:"var(--aliexpress)",
     links:[["Portal de afiliados","https://portals.aliexpress.com/"],["Ofertas","https://pt.aliexpress.com/"]],
     dica:"Com o App Key, o App Secret e o Tracking ID salvos em Ajustes, as ofertas da AliExpress entram na fila sozinhas, já com o seu link de afiliado."},
+  lomadee:{nome:"Lomadee",cor:"var(--lomadee)",
+    links:[["Painel da Lomadee","https://app.lomadee.com.br/home"]],
+    dica:"Lojas parceiras da Lomadee (Amakha, PromoFarma, Malwee, Brinox, Mobly…). As ofertas entram sozinhas, já com o link do canal O Cara dos Achados."},
+  magalu:{nome:"Magalu",cor:"var(--magalu)",links:[["Painel do Influenciador","https://www.magazinevoce.com.br/admin"]],dica:""},
+  awin:{nome:"Awin",cor:"var(--awin)",links:[["Painel da Awin","https://ui.awin.com/"]],dica:""},
   outro:{nome:"Outra loja",cor:"var(--outro)",links:[],dica:""},
 };
 let igPronto = false, stAtual = null;
@@ -867,7 +872,7 @@ $("#vd-lista").addEventListener("click", async (e)=>{
 });
 
 // ---------- Cupons bônus ----------
-const LOJA_CP = { shopee:"Shopee", meli:"Mercado Livre", amazon:"Amazon", tiktok:"TikTok Shop", aliexpress:"AliExpress" };
+const LOJA_CP = { shopee:"Shopee", meli:"Mercado Livre", amazon:"Amazon", tiktok:"TikTok Shop", aliexpress:"AliExpress", lomadee:"Lomadee", magalu:"Magalu", awin:"Awin" };
 async function carregarCupons(){
   const { data, error } = await sb.from("achados_cupons").select("*").order("criado_em",{ascending:false}).limit(100);
   if(error){ $("#cp-lista").innerHTML = `<p class="hint">Não consegui carregar: ${esc(error.message)}</p>`; return; }

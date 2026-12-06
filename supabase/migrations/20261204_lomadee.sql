@@ -44,3 +44,25 @@ returns table(canal text, chave text) language sql stable security definer set s
 $$;
 revoke all on function public.achados_lomadee_segredo(text) from public, anon, authenticated;
 grant execute on function public.achados_lomadee_segredo(text) to service_role;
+
+-- ===== Busca da Lomadee (05–06/12/2026, pedido do dono: "pode fazer o restante para começar a enviar") =====
+alter table public.achados_ofertas add column if not exists loja text, add column if not exists lmd_id text;
+create unique index if not exists achados_ofertas_dono_lmd_id_key on public.achados_ofertas (dono, lmd_id);
+alter table public.achados_ofertas drop constraint if exists achados_ofertas_marketplace_check;
+alter table public.achados_ofertas add constraint achados_ofertas_marketplace_check
+  check (marketplace = any (array['shopee','meli','amazon','tiktok','aliexpress','lomadee','magalu','awin','outro']));
+alter table public.achados_ofertas drop constraint if exists achados_ofertas_fonte_check;
+alter table public.achados_ofertas add constraint achados_ofertas_fonte_check
+  check (fonte = any (array['manual','ml','shopee','amazon','aliexpress','lomadee','magalu','awin']));
+create table if not exists public.achados_lomadee_marcas (
+  dono text not null, org_id text not null, nome text not null, segmento text, comissao numeric,
+  categoria text, usar boolean not null default true, pagina int not null default 1,
+  buscado_em timestamptz, ultimo_msg text, primary key (dono, org_id)
+);
+alter table public.achados_lomadee_marcas enable row level security;
+-- policy "dono le as suas" (select, dono = achados_eu())
+alter table public.achados_config add column if not exists lomadee_desconto_min int not null default 25;
+-- Lojas: 35 escolhidas (beleza, moda, infantil, brinquedos, casa/cozinha, eletro) inseridas direto no banco.
+-- Loja sem catálogo na API (0 produtos) é desligada sozinha (usar = false).
+-- Cron achados-lomadee-buscar ('25 * * * *'): 3 lojas por vez. lomadee_ativo = true em 06/12.
+-- Para parar: update achados_config set lomadee_ativo = false; e as 'nova' de fonte 'lomadee' para 'descartada'.

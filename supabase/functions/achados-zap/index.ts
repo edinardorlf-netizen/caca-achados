@@ -38,7 +38,7 @@ function texto(o: Oferta, lk: { tg?: string; wa?: string; nome?: string | null }
   const d = descontoDe(o);
   const eco = o.preco_de && d ? Number(o.preco_de) - Number(o.preco_por) : 0;
   return [
-    `${cabecalho(d)} ${LOJA[o.marketplace] || ""}`.trim(), "",
+    `${cabecalho(d)} ${LOJA[o.marketplace] || (o.loja ? `na ${o.loja}` : "")}`.trim(), "",
     `*${curto(o.titulo)}*`, "",
     (o.preco_de && d ? `~De ${brl(Number(o.preco_de))}~\n` : "") + `✅ *Por ${brl(Number(o.preco_por))}*${d ? ` (${d}% OFF)` : ""}`,
     eco > 0 ? `💸 Você economiza ${brl(eco)}` : null,
@@ -137,7 +137,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
 // Toda rodada leva ofertas de todas as lojas que têm oferta na fila (pedido do dono, 27/11/2026).
 // Cada loja ganha pelo menos LOJA_MIN vagas (rodada pequena: 1); a vaga sai da loja que tem mais, de preferência de uma
 // oferta fora de campanha e do fim da lista (a de menor prioridade). Sem oferta daquela loja na fila, nada muda.
-const LOJAS = ["shopee", "amazon", "meli", "aliexpress"];
+const LOJAS = ["shopee", "amazon", "meli", "aliexpress", "lomadee"]; // v34 (05/12/2026): lojas da Lomadee entram em toda rodada
 async function garantirLojas(dono: string, out: Oferta[], qtd: number, minDesc: number, maxAfil: number | null, camps: Campanha[]) {
   if (qtd < 2) return out;
   const min = qtd >= 15 ? 3 : 1;

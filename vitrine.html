@@ -16,7 +16,7 @@
 :root{
   --bg:#F6F4EE; --surface:#FFFFFF; --ink:#16140F; --ink-2:#5D584C; --line:#E4DFD2;
   --yellow:#FFC81E; --black:#16140F; --ok:#1F7A3D;
-  --shopee:#EE4D2D; --meli:#2D3277; --amazon:#C77700; --tiktok:#FE2C55; --aliexpress:#E62E04; --outro:#6B6B6B;
+  --shopee:#EE4D2D; --meli:#2D3277; --amazon:#C77700; --tiktok:#FE2C55; --aliexpress:#E62E04; --lomadee:#FF4712; --magalu:#0086FF; --awin:#FF6600; --outro:#6B6B6B;
   --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
   --f-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -94,7 +94,7 @@ main{max-width:1080px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-le
 <script>
 const CFG = window.ACHADOS_CONFIG;
 const sb = supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false } });
-const LOJAS = { shopee:["Shopee","var(--shopee)"], meli:["Mercado Livre","var(--meli)"], amazon:["Amazon","var(--amazon)"], tiktok:["TikTok Shop","var(--tiktok)"], aliexpress:["AliExpress","var(--aliexpress)"], outro:["Loja","var(--outro)"] };
+const LOJAS = { shopee:["Shopee","var(--shopee)"], meli:["Mercado Livre","var(--meli)"], amazon:["Amazon","var(--amazon)"], tiktok:["TikTok Shop","var(--tiktok)"], aliexpress:["AliExpress","var(--aliexpress)"], lomadee:["Loja parceira","var(--lomadee)"], magalu:["Magalu","var(--magalu)"], awin:["Loja parceira","var(--awin)"], outro:["Loja","var(--outro)"] };
 const ICONES = {
   telegram:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.6 20c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.5l-4.9-1.5c-1.1-.3-1.1-1.1.2-1.6L20.5 3c.9-.3 1.7.2 1.4 1.3z"/></svg>',
   whatsapp:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.7-.3-1.4-.7-2-1.3-.5-.5-1-1.1-1.3-1.7-.1-.2 0-.4.1-.5l.4-.5.3-.4v-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.6.6-.9 1.4-.9 2.2 0 .9.4 1.8.9 2.5 1 1.5 2.3 2.7 3.9 3.4 1.3.6 1.9.6 2.6.5.6-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.6-.2z"/></svg>',
