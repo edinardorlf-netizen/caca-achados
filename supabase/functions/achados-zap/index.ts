@@ -24,6 +24,9 @@ const pontuacao = (o: Oferta) => Math.round((descontoDe(o) || 0) * 1.2 + (o.comi
 const PRAZO_PRIO_H = 48;
 const idadeH = (o: Oferta) => (Date.now() - Date.parse(o.criado_em)) / 3600e3;
 const nota = (o: Oferta) => pontuacao(o) - idadeH(o) * 0.5 - (idadeH(o) > PRAZO_PRIO_H ? 1000 : 0);
+// v38 (07/12/2026, pedido do dono; volta na v38 porque a v37 saiu sem ela): remédio nunca sai no grupo, de nenhuma loja.
+const REMEDIO = /comprimid|c[aá]psula|xarope|dr[aá]gea|ampola|pomada|gen[eé]rico|solu[cç][aã]o oft|\b\d+([.,]\d+)? ?(mg|mcg|ui)\b/i;
+const ehRemedio = (o: Oferta) => /promofarma/i.test(String(o.loja || "") + String(o.link_produto || "")) || (REMEDIO.test(String(o.titulo || "")) && !/caf[eé]|nespresso|dolce gusto|tr[eê]s cora/i.test(String(o.titulo || "")));
 const LOJA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop", aliexpress: "na AliExpress", magalu: "na Magalu" };
 
 const curto = (t: string, n = 70) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…"; };
@@ -111,7 +114,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
   const { data } = await db.from("achados_ofertas").select("*").eq("dono", dono).not("link", "is", null).eq("exemplo", false)
     .is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"]).or(`validade.is.null,validade.gte.${hoje}`)
     .order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(400); // aprovadas e mais novas primeiro (antes o corte de 400 era aleatório)
-  const lst = (data || []).filter((o: Oferta) => ((descontoDe(o) || 0) >= minDesc || !!o.cupom) && !(o.canais || []).includes("whatsapp") && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil));
+  const lst = (data || []).filter((o: Oferta) => ((descontoDe(o) || 0) >= minDesc || !!o.cupom) && !(o.canais || []).includes("whatsapp") && !ehRemedio(o) && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil));
   lst.sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
   // Campanhas ativas (ex.: brinquedos e festas até 22/12): partes fixas de cada rodada, espalhadas no meio das outras ofertas
   const camps = await campanhasAtivas(dono);
@@ -122,7 +125,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
       .is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"]).ilike("categoria", c.filtro_categoria)
       .or(`validade.is.null,validade.gte.${hoje}`).order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(400);
     // v29 (28/11/2026): sem ordem, o corte de 400 era aleatório e as aprovadas ficavam de fora (beleza tinha 621 na fila)
-    filas[c.id] = (cd || []).filter((o: Oferta) => ehDaCampanha(o, c) && !(o.canais || []).includes("whatsapp"))
+    filas[c.id] = (cd || []).filter((o: Oferta) => ehDaCampanha(o, c) && !(o.canais || []).includes("whatsapp") && !ehRemedio(o))
       .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
   }
   filas.normal = lst.filter((o: Oferta) => !camps.some((c) => mesmaCategoria(o, c)));
@@ -150,7 +153,7 @@ async function garantirLojas(dono: string, out: Oferta[], qtd: number, minDesc: 
       .eq("exemplo", false).is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"])
       .or(`validade.is.null,validade.gte.${hoje}`).order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(60);
     const cand = (data || []).filter((o: Oferta) => !usados.has(o.id) && ((descontoDe(o) || 0) >= minDesc || !!o.cupom)
-      && !(o.canais || []).includes("whatsapp") && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil))
+      && !(o.canais || []).includes("whatsapp") && !ehRemedio(o) && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil))
       .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
     for (let k = tem; k < min && cand.length; k++) {
       const novo = cand.shift()!;
@@ -349,7 +352,7 @@ async function mlOfertasProxima(dono: string, body: any) {
     await db.from("achados_config").update({ ml_desktop_teste: false }).eq("dono", dono);
   } else if (!cfg?.ml_desktop_ativo) return { paginas: [], motivo: "ml_desktop_ativo desligado" };
   // v34 (05/12/2026, pedido do dono): no máximo ml_ofertas_max_dia leituras por dia (padrão 2), 1 página cada.
-  // O robô (v15) ainda sorteia 3 horários; a 3ª recebe lista vazia ("nada a ler agora"). O teste não conta.
+  // O robô ainda sorteia 3 horários; a 3ª recebe lista vazia ("nada a ler agora"). O teste não conta.
   if (!body.so_teste) {
     const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
     const feitas = cfg.ml_ofertas_dia === hoje ? Number(cfg.ml_ofertas_leituras || 0) : 0;

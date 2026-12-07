@@ -156,6 +156,7 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
 - 02/12/2026 15h23 (pedido do dono): teste do desktop ok (página 2: 48 lidos, 46 com desconto, 13 novos, link de afiliado certo) e
   `ml_desktop_ativo` = true. A tarefa do notebook "ofertas-ml-notebook" foi PAUSADA a pedido do dono (02/12); religar só se ele pedir.
   05/12/2026 (pedido do dono, após captcha em 3 dias seguidos na 3ª leitura): achados-zap **v34** limita a **2 leituras por dia, 1 página cada** (colunas `ml_ofertas_dia`, `ml_ofertas_leituras`, `ml_ofertas_max_dia` = 2 em `achados_config`). O robô v15 ainda sorteia 3 horários; o 3º recebe lista vazia. O teste (`ml_desktop_teste`) não conta.
+  07/12/2026: a v35 (Lomadee, outra sessão) saiu de uma cópia sem o limite acima e o apagou; a **v36** junta as duas. **Sem remédios** (pedido do dono, 07/12): a loja PromoFarma da Lomadee está com `usar` = false em `achados_lomadee_marcas`, os remédios da fila foram descartados e o achados-zap v36 nunca manda oferta com cara de remédio (`ehRemedio`: comprimido, cápsula, xarope, pomada, genérico, mg/mcg/UI no título ou loja PromoFarma). Não religar a PromoFarma.
 - Verificação/captcha (url ou título com verifica|captcha|account-verification|wall|robot): **não contorna**, avisa no WhatsApp
   particular do dono, para o Mercado Livre por 24 h e anota em `ml_preco_msg`.
 - Migração: `supabase/migrations/20261127_ml_desktop.sql`.
