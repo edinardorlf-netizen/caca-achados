@@ -424,7 +424,7 @@ function agendaML() {
   return a;
 }
 async function lerOfertasML() {
-  if (mlOcupado || amzOcupado || ocupado || privOcupado || mlDesligado || !pronto || Date.now() < mlPausaAte) return;
+  if (mlOcupado || amzOcupado || mglOcupado || ocupado || privOcupado || mlDesligado || !pronto || Date.now() < mlPausaAte) return;
   const agora = new Date(), m = agora.getHours() * 60 + agora.getMinutes();
   let a, vez, paginas;
   try { a = agendaML(); } catch (e) { log("Mercado Livre: agenda:", e.message); return; }
@@ -503,7 +503,7 @@ async function lerOfertasML() {
 let amzOcupado = false, amzPausaAte = 0, amzProxima = Date.now() + aleat(3, 8) * 60 * 1000;
 const AMZ_BLOQ = /captcha|digite os caracteres|validatecaptcha|robot/i;
 async function lerAmazon() {
-  if (amzOcupado || mlOcupado || ocupado || privOcupado || !pronto || Date.now() < amzPausaAte || Date.now() < amzProxima) return;
+  if (amzOcupado || mlOcupado || mglOcupado || ocupado || privOcupado || !pronto || Date.now() < amzPausaAte || Date.now() < amzProxima) return;
   const h = new Date().getHours();
   if (h < 7 || h >= 23) return;
   amzOcupado = true;
@@ -576,9 +576,75 @@ async function lerAmazon() {
   }
 }
 
+// v16 (08/12/2026, pedido do dono: "faça no Magalu igual a Amazon"): ofertas da Magalu pelo mesmo Chrome deste computador.
+// O site da Magalu recusa leitura pelo servidor (403), então o robô abre /selecao/ofertasdodia/ (páginas que o servidor manda),
+// rola aos poucos lendo os cards e manda {h, t, p, d, i} para a achados-zap, que filtra 25%+ e monta o link com o promoter_id.
+// No máximo uma página a cada 25–45 min, das 7h às 23h, nunca junto com o Mercado Livre, a Amazon ou uma rodada do WhatsApp.
+// Verificação/recusa da página: NÃO contorna; avisa e para a Magalu por 6 h. Laço de 43 s (não coincide com 20, 37, 41 e 60 s).
+let mglOcupado = false, mglPausaAte = 0, mglProxima = Date.now() + aleat(10, 20) * 60 * 1000;
+const MGL_BLOQ = /captcha|verifica[çc][aã]o|n[aã]o [eé] poss[ií]vel acessar|access denied|robot/i;
+async function lerMagalu() {
+  if (mglOcupado || amzOcupado || mlOcupado || ocupado || privOcupado || !pronto || Date.now() < mglPausaAte || Date.now() < mglProxima) return;
+  const h = new Date().getHours();
+  if (h < 7 || h >= 23) return;
+  mglOcupado = true;
+  let pg;
+  try {
+    const { url, rotulo, motivo } = await api({ acao: "mgl_lista_proxima" });
+    if (!url) { log(`Magalu: nada a buscar agora (${motivo || "sem página"}).`); return; }
+    pg = await (await navegadorML()).newPage();
+    const resp = await pg.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await pg.waitForSelector('[data-testid="product-card-container"]', { timeout: 25000 }).catch(() => {});
+    await pg.waitForTimeout(aleat(2500, 4500));
+    const bloqueada = async () => {
+      const n = await pg.locator('[data-testid="product-card-container"]').count().catch(() => 0);
+      if (n) return null;
+      const t = await pg.evaluate(() => `${document.title} ${(document.body?.innerText || "").slice(0, 600)}`).catch(() => "");
+      if (resp && resp.status() === 403) return `HTTP 403 ${t.replace(/\s+/g, " ").slice(0, 100)}`;
+      return MGL_BLOQ.test(t) ? t.replace(/\s+/g, " ").slice(0, 120) : null;
+    };
+    const bq = await bloqueada();
+    if (bq) {
+      mglPausaAte = Date.now() + 6 * 3600 * 1000;
+      log("Magalu pediu verificação ou recusou a página. Parando a busca da Magalu por 6 horas.");
+      await api({ acao: "mgl_bloqueio", erro: `Tela: ${bq}` }).catch(() => {});
+      return;
+    }
+    const lidos = new Map();
+    const lerCards = () => pg.evaluate(() => {
+      const num = (s) => Number(String(s).replace(/[^\d,]/g, "").replace(",", "."));
+      const out = [];
+      for (const c of document.querySelectorAll('[data-testid="product-card-container"]')) {
+        const h = c.querySelector('[data-testid="product-card-link"]')?.getAttribute("href") || c.getAttribute("redirect") || "";
+        const t = (c.querySelector('[data-testid="product-card-title"]')?.innerText || "").trim();
+        const dTxt = c.querySelector('[data-testid="price-original"]')?.innerText || "";
+        const pTxt = (c.querySelector('[data-testid="product-card-price-final"]')?.innerText || "").match(/R\$\s*([\d.]+,\d{2})/);
+        const i = c.querySelector('[data-testid="product-card-media"]')?.getAttribute("src") || "";
+        if (h && t) out.push({ h, t, p: pTxt ? num(pTxt[1]) : null, d: dTxt ? num(dTxt) : null, i });
+      }
+      return out;
+    });
+    const voltas = aleat(10, 15);
+    for (let k = 0; k < voltas; k++) {
+      for (const it of await lerCards()) { const v = lidos.get(it.h); if (!v || (!v.p && it.p)) lidos.set(it.h, it); }
+      await pg.evaluate(() => window.scrollBy(0, 800));
+      await pg.waitForTimeout(aleat(900, 1500));
+    }
+    const itens = [...lidos.values()].filter((x) => x.p && x.d && x.d > x.p);
+    const r = await api({ acao: "mgl_lista", rotulo, itens });
+    log(`Magalu · ${rotulo}: ${lidos.size} cards, ${itens.length} com preço de/por, ${r.com_desconto ?? 0} com 25%+, ${r.novos ?? 0} novos.`);
+  } catch (e) {
+    log("Magalu: erro ao ler a página:", String(e.message || e).slice(0, 160));
+  } finally {
+    await pg?.close().catch(() => {});
+    mglProxima = Date.now() + aleat(25 * 60, 45 * 60) * 1000; // uma página a cada 25–45 min
+    mglOcupado = false;
+  }
+}
+
 // v4: confere a cada 30 min se há versão nova; se houver, sai (o INICIAR roda o atualizador e liga de novo em 10 s).
 async function verAtualizacao() {
-  if (ocupado || privOcupado || mlOcupado || amzOcupado) return;
+  if (ocupado || privOcupado || mlOcupado || amzOcupado || mglOcupado) return;
   try {
     const r = await api({ acao: "atualizacao", versao: VERSAO });
     if (!r.atual) { log(`Versão nova (${r.versao}) disponível. Reiniciando para atualizar…`); await mlNav?.close().catch(() => {}); process.exit(0); }
@@ -597,4 +663,4 @@ log(`Robô versão ${VERSAO}.`);
 await conectar();
 // v14: o laço antigo do Mercado Livre produto a produto (lerListaML / ml_precos_pendentes) foi desligado; ficou lerOfertasML.
 // 41 s não coincide com os outros laços (20, 37 e 60 s), ver nota da v13.
-if (modo === "ligado") { setInterval(() => rodar(false), 60 * 1000); setInterval(mandarPrivadas, 20 * 1000); setInterval(lerOfertasML, 41 * 1000); setInterval(lerAmazon, 37 * 1000); setInterval(verAtualizacao, 30 * 60 * 1000); setInterval(vigiaConexao, 60 * 1000); }
+if (modo === "ligado") { setInterval(() => rodar(false), 60 * 1000); setInterval(mandarPrivadas, 20 * 1000); setInterval(lerOfertasML, 41 * 1000); setInterval(lerAmazon, 37 * 1000); setInterval(lerMagalu, 43 * 1000); setInterval(verAtualizacao, 30 * 60 * 1000); setInterval(vigiaConexao, 60 * 1000); }

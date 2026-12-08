@@ -24,7 +24,7 @@ const pontuacao = (o: Oferta) => Math.round((descontoDe(o) || 0) * 1.2 + (o.comi
 const PRAZO_PRIO_H = 48;
 const idadeH = (o: Oferta) => (Date.now() - Date.parse(o.criado_em)) / 3600e3;
 const nota = (o: Oferta) => pontuacao(o) - idadeH(o) * 0.5 - (idadeH(o) > PRAZO_PRIO_H ? 1000 : 0);
-const LOJA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop", aliexpress: "na AliExpress" };
+const LOJA: Record<string, string> = { shopee: "na Shopee", meli: "no Mercado Livre", amazon: "na Amazon", tiktok: "no TikTok Shop", aliexpress: "na AliExpress", magalu: "na Magalu" };
 
 const curto = (t: string, n = 70) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…"; };
 const cabecalho = (d: number | null) => (d && d >= 60 ? "🚨 PREÇO ABSURDO" : d && d >= 40 ? "🔥 ACHADÃO" : "🛒 ACHADO");
@@ -137,7 +137,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
 // Toda rodada leva ofertas de todas as lojas que têm oferta na fila (pedido do dono, 27/11/2026).
 // Cada loja ganha pelo menos LOJA_MIN vagas (rodada pequena: 1); a vaga sai da loja que tem mais, de preferência de uma
 // oferta fora de campanha e do fim da lista (a de menor prioridade). Sem oferta daquela loja na fila, nada muda.
-const LOJAS = ["shopee", "amazon", "meli", "aliexpress", "lomadee"]; // v34 (05/12/2026): lojas da Lomadee entram em toda rodada
+const LOJAS = ["shopee", "amazon", "meli", "aliexpress", "lomadee", "magalu"]; // v34 (05/12/2026): lojas da Lomadee entram em toda rodada
 async function garantirLojas(dono: string, out: Oferta[], qtd: number, minDesc: number, maxAfil: number | null, camps: Campanha[]) {
   if (qtd < 2) return out;
   const min = qtd >= 15 ? 3 : 1;
@@ -481,6 +481,87 @@ async function amzBloqueio(dono: string, body: any) {
   return { ok: true };
 }
 
+// ---------- Magalu pelo robô (v36, 08/12/2026, pedido do dono: "faça no Magalu igual a Amazon") ----------
+// O site da Magalu bloqueia leitura pelo servidor (403 do Akamai); o robô do desktop abre as páginas de ofertas no Chrome,
+// lê os cards ([data-testid="product-card-container"]: título, "price-original" = de, preço final, foto, link /p/<id>/)
+// e manda para cá. Entra com de > por e 25%+. Link de afiliado = produto + partner_id=3440&promoter_id=<loja do dono>.
+const MGL_PAGINAS = [
+  "https://www.magazineluiza.com.br/selecao/ofertasdodia/",
+  "https://www.magazineluiza.com.br/selecao/ofertasdodia/?page=2",
+  "https://www.magazineluiza.com.br/selecao/ofertasdodia/?page=3",
+  "https://www.magazineluiza.com.br/selecao/ofertasdodia/?page=4",
+  "https://www.magazineluiza.com.br/selecao/ofertasdodia/?page=5",
+  "https://www.magazineluiza.com.br/selecao/ofertasdodia/?page=6",
+];
+const MGL_FILA_MAX = 80;
+const MGL_BELEZA = /perfume|shampoo|condicionador|m[aá]scara capilar|maquiagem|batom|hidratante|s[eé]rum|secador|chapinha|prancha|escova secadora|barbeador|depilador/i;
+const MGL_BRINQ = /brinquedo|boneca|lego|hot wheels|barbie|pel[uú]cia|carrinho de controle/i;
+async function mglListaProxima(dono: string) {
+  const { data: cfg } = await db.from("achados_config").select("mgl_ativo,mgl_cursor,mgl_promoter_id").eq("dono", dono).maybeSingle();
+  if (!cfg?.mgl_ativo || !cfg.mgl_promoter_id) return { url: null, motivo: "desligado" };
+  const { count } = await db.from("achados_ofertas").select("id", { count: "exact", head: true }).eq("dono", dono)
+    .eq("marketplace", "magalu").eq("exemplo", false).is("wa_avisado_em", null).in("status", ["nova", "aprovada"]);
+  if ((count || 0) >= MGL_FILA_MAX) return { url: null, motivo: `fila cheia (${count})` };
+  const i = Number(cfg.mgl_cursor || 0) % MGL_PAGINAS.length;
+  await db.from("achados_config").update({ mgl_cursor: (i + 1) % MGL_PAGINAS.length }).eq("dono", dono);
+  return { url: MGL_PAGINAS[i], rotulo: `Ofertas do dia, página ${i + 1}` };
+}
+// deno-lint-ignore no-explicit-any
+async function mglListaSalvar(dono: string, body: any) {
+  // deno-lint-ignore no-explicit-any
+  const itens: any[] = Array.isArray(body.itens) ? body.itens.slice(0, 300) : [];
+  const { data: cf } = await db.from("achados_config").select("mgl_promoter_id").eq("dono", dono).maybeSingle();
+  const prom = String(cf?.mgl_promoter_id || "").trim();
+  if (!/^\d+$/.test(prom)) return { erro: "sem mgl_promoter_id no achados_config" };
+  // deno-lint-ignore no-explicit-any
+  const linhas: any[] = [];
+  for (const it of itens) {
+    const caminho = String(it.h || "");
+    const m = caminho.match(/^\/[^?#]*\/p\/([a-z0-9]+)\//i);
+    const t = String(it.t || "").replace(/\s+/g, " ").trim();
+    const por = Number(it.p), de = Number(it.d);
+    if (!m || t.length < 10 || !(por > 0) || !(de > por)) continue;
+    const id = m[1].toLowerCase();
+    const desc = Math.round((1 - por / de) * 100);
+    if (desc < 25 || desc > 90 || linhas.some((l) => l.mgl_id === id)) continue;
+    const u = new URL("https://www.magazineluiza.com.br" + caminho);
+    const prod = u.origin + u.pathname + (u.searchParams.get("seller_id") ? `?seller_id=${u.searchParams.get("seller_id")}` : "");
+    const lk = new URL(prod);
+    lk.searchParams.set("partner_id", "3440"); lk.searchParams.set("promoter_id", prom);
+    const img = String(it.i || "");
+    linhas.push({ dono, titulo: t.slice(0, 300), marketplace: "magalu", fonte: "magalu", mgl_id: id, link_produto: prod,
+      link: lk.toString(), link_auto: false, status: "nova", preco_de: de, preco_por: por,
+      imagem: /^https:\/\/[a-z0-9.-]*mlcdn\.com\.br\//.test(img) ? img.slice(0, 500) : null,
+      categoria: MGL_BRINQ.test(t) ? "Brinquedos" : MGL_BELEZA.test(t) ? "Beleza e Cosméticos" : null });
+  }
+  let novos = 0, atualizados = 0;
+  if (linhas.length) {
+    const { data: ja } = await db.from("achados_ofertas").select("mgl_id,wa_avisado_em").eq("dono", dono).in("mgl_id", linhas.map((l) => l.mgl_id));
+    const tem = new Map((ja || []).map((x) => [x.mgl_id, x.wa_avisado_em]));
+    const novas = linhas.filter((l) => !tem.has(l.mgl_id));
+    if (novas.length) {
+      const { data: ins, error } = await db.from("achados_ofertas").upsert(novas, { onConflict: "dono,mgl_id", ignoreDuplicates: true }).select("id");
+      if (error) return { erro: error.message };
+      novos = (ins || []).length;
+    }
+    for (const l of linhas.filter((l) => tem.has(l.mgl_id) && !tem.get(l.mgl_id))) {
+      await db.from("achados_ofertas").update({ preco_de: l.preco_de, preco_por: l.preco_por }).eq("dono", dono).eq("mgl_id", l.mgl_id).is("wa_avisado_em", null);
+      atualizados++;
+    }
+  }
+  const msg = `${quando()} · desktop · ${String(body.rotulo || "ofertas").slice(0, 60)}: ${itens.length} lidos, ${linhas.length} com 25%+, ${novos} novos, ${atualizados} com preço atualizado.`;
+  await db.from("achados_config").update({ mgl_msg: msg }).eq("dono", dono);
+  return { ok: true, lidos: itens.length, com_desconto: linhas.length, novos, atualizados };
+}
+// deno-lint-ignore no-explicit-any
+async function mglBloqueio(dono: string, body: any) {
+  const det = String(body.erro || "").slice(0, 200);
+  await db.from("achados_config").update({ mgl_msg: `${quando()} · desktop · BLOQUEIO: a Magalu pediu verificação ou recusou a página; busca parada por 6 h. ${det}`.trim() }).eq("dono", dono);
+  const { data: al } = await db.from("achados_config").select("zap_aviso_numero").eq("dono", dono).maybeSingle();
+  if (al?.zap_aviso_numero) await db.from("achados_zap_privadas").insert({ dono, numero: al.zap_aviso_numero, texto: `🛑 *Magalu*\nA Magalu pediu verificação (ou recusou a página); a busca da Magalu no desktop parou por 6 h.${det ? `\n${det}` : ""}` });
+  return { ok: true };
+}
+
 Deno.serve(async (req) => {
   try {
     if (req.method !== "POST") return json({ erro: "use POST" }, 405);
@@ -577,6 +658,10 @@ Deno.serve(async (req) => {
     if (body.acao === "amz_lista_proxima") return json(await amzListaProxima(c.dono));
     if (body.acao === "amz_lista") return json(await amzListaSalvar(c.dono, body));
     if (body.acao === "amz_bloqueio") return json(await amzBloqueio(c.dono, body));
+    // v36: ofertas da Magalu lidas no Chrome do desktop (robô v16).
+    if (body.acao === "mgl_lista_proxima") return json(await mglListaProxima(c.dono));
+    if (body.acao === "mgl_lista") return json(await mglListaSalvar(c.dono, body));
+    if (body.acao === "mgl_bloqueio") return json(await mglBloqueio(c.dono, body));
     if (body.acao === "erro") {
       await db.from("achados_config").update({ wa_msg: `Robô: ${String(body.mensagem || "erro").slice(0, 250)}` }).eq("dono", c.dono);
       return json({ ok: true });
