@@ -66,3 +66,13 @@ alter table public.achados_config add column if not exists lomadee_desconto_min 
 -- Loja sem catálogo na API (0 produtos) é desligada sozinha (usar = false).
 -- Cron achados-lomadee-buscar ('25 * * * *'): 3 lojas por vez. lomadee_ativo = true em 06/12.
 -- Para parar: update achados_config set lomadee_ativo = false; e as 'nova' de fonte 'lomadee' para 'descartada'.
+
+-- ===== Magalu pelo robô do desktop (08/12/2026) =====
+alter table public.achados_config
+  add column if not exists mgl_ativo boolean not null default false,
+  add column if not exists mgl_cursor int not null default 0,
+  add column if not exists mgl_msg text,
+  add column if not exists mgl_promoter_id text;
+alter table public.achados_ofertas add column if not exists mgl_id text;
+create unique index if not exists achados_ofertas_dono_mgl_id_key on public.achados_ofertas (dono, mgl_id);
+-- dono: mgl_promoter_id = '2273025', mgl_ativo = true (08/12). Robô v16 em zap_codigo.

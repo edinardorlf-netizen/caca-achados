@@ -48,7 +48,9 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   hibernar (o robô de lances do LicitaPro roda no mesmo computador).
 - **Atualização sozinha:** o código publicado fica em `zap_codigo` (versao, arquivos[{nome, conteudo, sha256}];
   o atualizador só aceita `robo.js` e `package.json`). O robô confere a cada 30 min entre rodadas e reinicia.
-  Para publicar: insira a versão nova em `zap_codigo` com o sha256 certo. **Versão atual: 15** (robo.js sha c48e7cc6…;
+  Para publicar: insira a versão nova em `zap_codigo` com o sha256 certo. **Versão atual: 16** (robo.js sha 6f5d96d3…;
+  v16 (08/12/2026) = **ofertas da Magalu pelo Chrome do desktop** (`lerMagalu`, ver "Magalu" em Afiliados), laço de 43 s;
+  publicada pegando o robo.js do GitHub (raw, pelo commit) com pg_net e conferindo o sha256 no SQL, sem colar o arquivo;
   v15 = **vigia da conexão**: sem WhatsApp há mais de 40 min, o robô sai e o INICIAR religa em 10 s (em 30/11 21h21 a conexão
   caiu e ele ficou 11 h só checando atualização, sem reconectar); 40 min passa da espera de 30 min do 403;
   v14 = **"Ofertas do dia" do Mercado Livre pelo Chrome do desktop** (`lerOfertasML`, ver seção do Mercado Livre abaixo) e o laço antigo produto a produto (`lerListaML`) desligado;
@@ -280,7 +282,13 @@ Idioma: português do Brasil. Respostas ao dono: curtas, dizendo o que ficou pro
   Link de afiliado = URL do produto em magazineluiza.com.br + `?partner_id=3440&promoter_id=2273025` (+ utm opcionais),
   conforme `ia.magalu.com.br/api/v1/links/resolve-store?store_name=in_2273025`; dá para montar sem o gerador.
   Foto da loja = logo (05/12). Cartão de visitas (bio/redes) não salva pelo site; dados bancários são do dono.
-  Nada é postado do Magalu até o dono mandar.
+  **Busca pelo robô do desktop ligada em 08/12/2026** (dono: "faça no Magalu igual a Amazon"; o servidor leva 403 do Akamai):
+  robô v16 `lerMagalu()` abre no mesmo Chrome `magazineluiza.com.br/selecao/ofertasdodia/` (?page=2..6, rodízio `mgl_cursor`),
+  uma página a cada 25–45 min, 7h–23h, nunca junto com ML/Amazon/rodada; lê `[data-testid="product-card-container"]`
+  (title, `price-original` = de, `product-card-price-final` = por — costuma ser o preço no Pix, foto `product-card-media`, href /p/<id>/).
+  achados-zap v37: `mgl_lista_proxima` (`mgl_ativo`, fila máx. 80), `mgl_lista` (25–90%, `mgl_id` único, link = produto
+  (+seller_id) `&partner_id=3440&promoter_id=<achados_config.mgl_promoter_id>` — conferido: grava o cookie promoter_id),
+  `mgl_bloqueio` (para 6 h e avisa no WhatsApp). "na Magalu" no texto e 'magalu' em `garantirLojas`. Status em `mgl_msg`.
 - Regras da Amazon: nada de compras próprias ou combinadas.
 
 ## Regras de trabalho
