@@ -109,12 +109,22 @@ async function privadasPendentes(c: Oferta) {
   return (data || []).map((p: Oferta) => ({ id: p.id, numero: p.numero, texto: p.texto || texto(p.oferta || {}, lk), imagem: p.oferta?.imagem || null }));
 }
 
+// v39 (16/12/2026, pedido do dono: "envie no grupo só isso até o dia 20"): com achados_config.foco_regex e foco_ate no futuro,
+// só saem ofertas cujo título bate com a lista (o que mais vende no Natal) e a mensagem de cupons fica de fora.
+let FOCO: RegExp | null = null;
+async function focoAtivo(dono: string) {
+  const { data } = await db.from("achados_config").select("foco_regex,foco_ate").eq("dono", dono).maybeSingle();
+  if (!data?.foco_regex || !data.foco_ate || Date.parse(data.foco_ate) <= Date.now()) return null;
+  try { return new RegExp(data.foco_regex, "i"); } catch (_) { return null; }
+}
+const noFoco = (o: Oferta) => !FOCO || (FOCO.test(String(o.titulo || "")) && !/ergom[eé]trica|esteira/i.test(String(o.titulo || "")));
 async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: number | null = null) {
+  FOCO = await focoAtivo(dono);
   const hoje = new Date().toISOString().slice(0, 10);
   const { data } = await db.from("achados_ofertas").select("*").eq("dono", dono).not("link", "is", null).eq("exemplo", false)
     .is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"]).or(`validade.is.null,validade.gte.${hoje}`)
     .order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(400); // aprovadas e mais novas primeiro (antes o corte de 400 era aleatório)
-  const lst = (data || []).filter((o: Oferta) => ((descontoDe(o) || 0) >= minDesc || !!o.cupom) && !(o.canais || []).includes("whatsapp") && !ehRemedio(o) && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil));
+  const lst = (data || []).filter((o: Oferta) => ((descontoDe(o) || 0) >= minDesc || !!o.cupom) && !(o.canais || []).includes("whatsapp") && !ehRemedio(o) && noFoco(o) && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil));
   lst.sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
   // Campanhas ativas (ex.: brinquedos e festas até 22/12): partes fixas de cada rodada, espalhadas no meio das outras ofertas
   const camps = await campanhasAtivas(dono);
@@ -125,7 +135,7 @@ async function proximas(dono: string, minDesc: number, qtd: number, maxAfil: num
       .is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"]).ilike("categoria", c.filtro_categoria)
       .or(`validade.is.null,validade.gte.${hoje}`).order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(400);
     // v29 (28/11/2026): sem ordem, o corte de 400 era aleatório e as aprovadas ficavam de fora (beleza tinha 621 na fila)
-    filas[c.id] = (cd || []).filter((o: Oferta) => ehDaCampanha(o, c) && !(o.canais || []).includes("whatsapp") && !ehRemedio(o))
+    filas[c.id] = (cd || []).filter((o: Oferta) => ehDaCampanha(o, c) && !(o.canais || []).includes("whatsapp") && !ehRemedio(o) && noFoco(o))
       .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
   }
   filas.normal = lst.filter((o: Oferta) => !camps.some((c) => mesmaCategoria(o, c)));
@@ -153,7 +163,7 @@ async function garantirLojas(dono: string, out: Oferta[], qtd: number, minDesc: 
       .eq("exemplo", false).is("wa_avisado_em", null).in("status", ["nova", "aprovada", "postada"])
       .or(`validade.is.null,validade.gte.${hoje}`).order("status", { ascending: true }).order("criado_em", { ascending: false }).limit(60);
     const cand = (data || []).filter((o: Oferta) => !usados.has(o.id) && ((descontoDe(o) || 0) >= minDesc || !!o.cupom)
-      && !(o.canais || []).includes("whatsapp") && !ehRemedio(o) && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil))
+      && !(o.canais || []).includes("whatsapp") && !ehRemedio(o) && noFoco(o) && !(maxAfil && o.afiliados != null && o.afiliados > maxAfil))
       .sort((a: Oferta, b: Oferta) => (b.status === "aprovada" ? 1 : 0) - (a.status === "aprovada" ? 1 : 0) || nota(b) - nota(a));
     for (let k = tem; k < min && cand.length; k++) {
       const novo = cand.shift()!;
@@ -609,7 +619,7 @@ Deno.serve(async (req) => {
       { const { error } = await db.rpc("achados_limpar_fila", { p_dono: c.dono }); if (error) console.log("limpar_fila:", error.message); }
       const l = await proximas(c.dono, c.wa_desconto_min, Math.max(1, Math.min(30, Number(c.wa_qtd) || 1)), c.afiliados_max);
       const lk = { tg: c.vit_telegram || undefined, wa: c.vit_whatsapp || undefined, nome: c.assinatura };
-      const cupom = await cupomDaVez(c.dono, lk);
+      const cupom = FOCO ? null : await cupomDaVez(c.dono, lk);
       if (l.length || cupom) await db.from("achados_config").update({ zap_ultimo: new Date().toISOString() }).eq("dono", c.dono);
       const saida = l.map((o: Oferta) => ({ id: o.id, texto: texto(o, lk), imagem: o.imagem || null }));
       if (cupom) saida.splice(Math.min(1, saida.length), 0, cupom); // o cupom entra logo depois da primeira oferta
